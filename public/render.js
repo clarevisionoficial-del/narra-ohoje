@@ -472,21 +472,24 @@ function drawProduct(ctx, seg, lt, state, theme, assets, count) {
 
   // Preço
   const priceY = 1530;
+  // Selos com faixa escrita (OFERTA, PROMOÇÃO...) ganham espaço extra para não cobrir o "DE R$"
+  const labeled = isPromo && !!PRICE_STYLES.find(s => s.id === state.priceStyle)?.label;
+  const tagY = priceY + (labeled ? 85 : 30), oldY = priceY - (labeled ? 185 : 165);
   if (isPromo) {
     const ao = easeOut((lt - 0.35) / 0.4);
     ctx.save(); ctx.globalAlpha = ao; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `800 58px ${FONT}`;
     const txt = `DE R$ ${fmtPrice(old)}`;
-    outlinedText(ctx, txt, W / 2, priceY - 165, theme.text, theme.text === '#1d1d1d' ? null : 'rgba(0,0,0,0.5)', 10);
+    outlinedText(ctx, txt, W / 2, oldY, theme.text, theme.text === '#1d1d1d' ? null : 'rgba(0,0,0,0.5)', 10);
     const tw = ctx.measureText(txt).width;
     ctx.strokeStyle = theme.priceBg === '#ffffff' ? '#e3141b' : theme.priceBg; ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(W / 2 - tw / 2 - 10, priceY - 160); ctx.lineTo(W / 2 + tw / 2 + 10, priceY - 172); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W / 2 - tw / 2 - 10, oldY + 5); ctx.lineTo(W / 2 + tw / 2 + 10, oldY - 7); ctx.stroke();
     ctx.restore();
   }
   const pb = easeBack((lt - 0.45) / 0.5);
   if (pb > 0) {
     const pulse = 1 + Math.max(0, Math.sin((lt - 1) * 5)) * 0.025;
-    ctx.save(); ctx.translate(W / 2, priceY + 30); ctx.scale(pb * pulse, pb * pulse); ctx.rotate(-0.03);
+    ctx.save(); ctx.translate(W / 2, tagY); ctx.scale(pb * pulse, pb * pulse); ctx.rotate(-0.03);
     drawPriceTag(ctx, { styleId: state.priceStyle, theme, price, unit: UNITS[p.unit]?.short || '', isPromo, t: lt });
     ctx.restore();
   }
