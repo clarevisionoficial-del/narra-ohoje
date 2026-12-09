@@ -56,10 +56,25 @@ async function fileToDataURL(file, max, keepAlpha) {
     return keepAlpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86);
   } finally { URL.revokeObjectURL(url); }
 }
+const imgCache = new Map();
+function cachedImage(src) {
+  if (!imgCache.has(src)) imgCache.set(src, loadImage(src).catch(() => null));
+  return imgCache.get(src);
+}
+async function loadProductAsset(p) {
+  const src = p.photo || p.img;
+  if (!src) { assets.photos.delete(p.id); return; }
+  const img = await cachedImage(src);
+  if (img) assets.photos.set(p.id, img);
+}
 async function syncAssets() {
   assets.logo = state.store.logo ? await loadImage(state.store.logo).catch(() => null) : null;
   assets.bg = state.customBg ? await loadImage(state.customBg).catch(() => null) : null;
-  for (const p of state.products) if (p.photo) assets.photos.set(p.id, await loadImage(p.photo).catch(() => null));
+  // Vídeos salvos na versão antiga (com ícones): associa a foto do produto pronto pelo nome
+  for (const p of state.products) {
+    if (!p.img && !p.photo) { const m = PRESET_PRODUCTS.find(x => x.name === p.name); if (m) p.img = m.img; }
+  }
+  await Promise.all(state.products.map(loadProductAsset));
 }
 
 /* ------------------------------ Loja ------------------------------ */
@@ -139,16 +154,17 @@ function renderPresets() {
   for (const p of list) {
     const b = document.createElement('button');
     b.className = 'preset' + (names.has(p.name) ? ' added' : '');
-    b.textContent = `${p.emoji} ${p.name}`;
-    b.onclick = () => addProduct({ name: p.name, emoji: p.emoji, unit: p.unit });
+    b.innerHTML = `<img src="${p.img}" alt="" loading="lazy"><span>${p.name}</span>`;
+    b.onclick = () => addProduct({ name: p.name, img: p.img, unit: p.unit });
     box.appendChild(b);
   }
   if (!list.length) box.innerHTML = `<p class="empty" style="margin:4px 0">Nada encontrado. Use “+ Produto novo”.</p>`;
 }
 function addProduct(base) {
   if (state.products.length >= MAX_PRODUCTS) return showError(`Máximo de ${MAX_PRODUCTS} produtos por vídeo.`);
-  const p = { id: uid(), name: base.name || '', emoji: base.emoji || '🛒', unit: base.unit || 'un', price: '', oldPrice: '', promo: false, photo: null, customLine: '' };
+  const p = { id: uid(), name: base.name || '', img: base.img || null, emoji: '🛒', unit: base.unit || 'un', price: '', oldPrice: '', promo: false, photo: null, customLine: '' };
   state.products.push(p);
+  loadProductAsset(p).then(refreshTimeline);
   renderProducts(); renderPresets(); changed();
   const row = document.querySelector(`[data-id="${p.id}"]`);
   row?.querySelector(base.name ? '.in-price' : '.in-name')?.focus();
@@ -160,7 +176,7 @@ function renderProducts() {
     const li = document.createElement('li'); li.className = 'prod'; li.dataset.id = p.id;
     const unitOpts = Object.entries(UNITS).map(([k, u]) => `<option value="${k}" ${p.unit === k ? 'selected' : ''}>por ${u.label}</option>`).join('');
     li.innerHTML = `
-      <label class="thumb" title="Trocar por foto do produto">${p.photo ? `<img src="${p.photo}" alt="">` : p.emoji}<small>${p.photo ? 'trocar' : '+ foto'}</small><input type="file" accept="image/*" hidden></label>
+      <label class="thumb${p.photo || !p.img ? '' : ' cut'}" title="Trocar por foto sua do produto">${p.photo || p.img ? `<img src="${p.photo || p.img}" alt="">` : p.emoji}<small>${p.photo || p.img ? 'trocar' : '+ foto'}</small><input type="file" accept="image/*" hidden></label>
       <div class="prod-main">
         <div class="prod-row">
           <input class="in-name" placeholder="Nome do produto" maxlength="40">
@@ -218,6 +234,7 @@ async function initVoices() {
     showError('Não foi possível carregar as vozes. Verifique se o servidor está rodando.');
   }
   $('demoNote').hidden = !demoMode;
+  $('demoAlert').hidden = !demoMode;
   if (!state.voiceId || !voices.some(v => v.id === state.voiceId)) state.voiceId = voices[0]?.id || null;
   renderVoices();
 }

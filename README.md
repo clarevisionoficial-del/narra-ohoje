@@ -6,7 +6,7 @@ Site para donos de supermercado criarem **vídeos de ofertas com locução** em 
 
 1. **Loja** – envia a logo, nome, WhatsApp, endereço e validade das ofertas.
 2. **Tema** – escolhe um fundo pronto (5 de Natal + Ofertão, Hortifrúti, Açougue) ou envia a própria imagem.
-3. **Produtos** – escolhe entre ~50 produtos já configurados (ceia de Natal, mercearia, açougue...) ou cria um novo. Coloca o preço, a unidade (un, kg, dúzia...) e marca **"Em promoção"** para mostrar "DE R$ X POR R$ Y" com selo de desconto. Pode trocar o ícone por foto do produto.
+3. **Produtos** – escolhe entre 54 produtos já configurados, com **foto real sem fundo** (ceia de Natal com chester, peru, pernil, panetone; mercearia; bebidas; açougue; hortifrúti; laticínios; limpeza) ou cria um novo. Coloca o preço, a unidade (un, kg, dúzia...) e marca **"Em promoção"** para mostrar "DE R$ X POR R$ Y" com selo de desconto. Pode trocar o ícone por foto do produto.
 4. **Voz** – escolhe entre 8 vozes (4 femininas, 4 masculinas) e pode ouvir cada uma. O roteiro é montado sozinho (preço falado por extenso) e pode ser editado.
 5. **Gerar** – o vídeo vertical 1080×1920 (Reels/Stories/Status) é montado com a narração e aparece o botão **Baixar**.
 
@@ -22,6 +22,7 @@ A prévia animada aparece ao lado o tempo todo, antes de gerar.
 ```
 public/          site (HTML, CSS, JS — sem build)
   data.js        produtos pré-configurados e temas
+  produtos/      fotos dos produtos (WebP transparente)
   render.js      desenho do vídeo, roteiro e preço por extenso
   app.js         tela do editor, prévia e geração
 api/             funções serverless (Vercel): /api/tts e /api/voices

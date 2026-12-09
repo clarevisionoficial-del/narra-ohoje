@@ -9,11 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E" />
 </head>
 <body>
   <header class="top">
     <div class="brand"><span class="brand-ico">🎬</span> Ofertas<span>em Vídeo</span></div>
-    <div class="top-note" id="demoNote" hidden>Modo demonstração: vozes de teste (configure a chave da ElevenLabs)</div>
+    <div class="top-note" id="demoNote" hidden>⚠️ Locução desligada (modo demonstração)</div>
   </header>
 
   <main class="layout">
@@ -74,6 +75,10 @@
       <div class="card generate">
         <h2><span class="step">5</span> Gerar vídeo</h2>
         <button class="btn primary big" id="generateBtn">🎬 Gerar vídeo com locução</button>
+        <div class="demo-alert" id="demoAlert" hidden>
+          <b>A voz ainda não está ligada.</b> O servidor está sem a chave da ElevenLabs, então o vídeo sai com <b>bipes</b> no lugar da narração.
+          Para ligar: crie a variável <code>ELEVENLABS_API_KEY</code> na Netlify/Vercel com a sua chave e publique de novo.
+        </div>
         <div class="progress" id="progress" hidden>
           <div class="bar"><div id="progressBar"></div></div>
           <p id="progressText">Preparando…</p>

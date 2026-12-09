@@ -393,23 +393,44 @@ function drawProduct(ctx, seg, lt, state, theme, assets, count) {
   // Cabeçalho com logo
   drawLogo(ctx, assets, W / 2, 200, 420, 190, state.store);
 
-  // Card do produto
+  // Produto: foto recortada (sem fundo) com brilho atrás, ou foto do lojista dentro de um card branco
   const ap = easeBack(lt / 0.55);
   const cx = W / 2, cy = 770;
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(ap, ap); ctx.rotate((1 - clamp(lt / 0.55)) * -0.15);
-  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 20;
-  ctx.fillStyle = '#ffffff'; rr(ctx, -400, -380, 800, 760, 60); ctx.fill();
-  ctx.shadowColor = 'transparent';
   const photo = assets.photos.get(p.id);
+  const cutout = photo && !p.photo;
   const bob = Math.sin(lt * 2.4) * 10;
-  if (photo) {
-    ctx.save(); rr(ctx, -370, -350, 740, 700, 44); ctx.clip();
-    drawImageContain(ctx, photo, -360, -340 + bob, 720, 680);
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(ap, ap); ctx.rotate((1 - clamp(lt / 0.55)) * -0.15);
+  if (cutout) {
+    // brilho atrás do produto
+    const glow = ctx.createRadialGradient(0, 0, 40, 0, 0, 470);
+    glow.addColorStop(0, 'rgba(255,255,255,0.55)');
+    glow.addColorStop(0.55, 'rgba(255,255,255,0.18)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 470, 0, 7); ctx.fill();
+    // raios girando
+    ctx.save(); ctx.rotate(lt * 0.4); ctx.globalAlpha = 0.16; ctx.fillStyle = '#fff';
+    for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 520, (i * Math.PI) / 6, (i * Math.PI) / 6 + 0.13); ctx.closePath(); ctx.fill(); }
     ctx.restore();
+    // sombra no "chão"
+    const sc = Math.min(800 / photo.width, 780 / photo.height);
+    const iw = photo.width * sc, ih = photo.height * sc, bottom = -400 + (780 + ih) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, bottom - 6, iw * 0.42 - bob, 26, 0, 0, 7); ctx.fill();
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
+    drawImageContain(ctx, photo, -400, -400 + bob, 800, 780);
+    ctx.shadowColor = 'transparent';
   } else {
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `460px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-    ctx.fillText(p.emoji || '🛒', 0, 20 + bob);
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 20;
+    ctx.fillStyle = '#ffffff'; rr(ctx, -400, -380, 800, 760, 60); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    if (photo) {
+      ctx.save(); rr(ctx, -370, -350, 740, 700, 44); ctx.clip();
+      drawImageContain(ctx, photo, -360, -340 + bob, 720, 680);
+      ctx.restore();
+    } else {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `460px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.fillText(p.emoji || '🛒', 0, 20 + bob);
+    }
   }
   ctx.restore();
 
