@@ -1,5 +1,5 @@
 // Motor do vídeo: textos da locução, linha do tempo e desenho de cada quadro (canvas 1080x1920).
-import { THEMES, UNITS, CUSTOM_THEME_BASE } from './data.js';
+import { THEMES, UNITS, CUSTOM_THEME_BASE, PRICE_STYLES } from './data.js';
 
 export const W = 1080, H = 1920;
 const FONT = '"Montserrat", "Arial Black", Arial, sans-serif';
@@ -487,28 +487,7 @@ function drawProduct(ctx, seg, lt, state, theme, assets, count) {
   if (pb > 0) {
     const pulse = 1 + Math.max(0, Math.sin((lt - 1) * 5)) * 0.025;
     ctx.save(); ctx.translate(W / 2, priceY + 30); ctx.scale(pb * pulse, pb * pulse); ctx.rotate(-0.03);
-    const [ri, ce] = fmtPrice(price).split(',');
-    const unit = UNITS[p.unit]?.short || '';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = `900 230px ${FONT}`; const wInt = ctx.measureText(ri).width;
-    ctx.font = `900 96px ${FONT}`; const wCe = ctx.measureText(',' + ce).width;
-    ctx.font = `800 70px ${FONT}`; const wRs = ctx.measureText('R$').width;
-    ctx.font = `800 52px ${FONT}`; const wU = unit ? ctx.measureText(unit).width : 0;
-    const total = wRs + 20 + wInt + Math.max(wCe, wU) + 10;
-    const boxW = Math.max(total + 120, 560), boxH = 290;
-    ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 16;
-    ctx.fillStyle = theme.priceBg; rr(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 44); ctx.fill();
-    ctx.shadowColor = 'transparent';
-    if (isPromo) {
-      ctx.fillStyle = theme.priceFg; ctx.font = `900 40px ${FONT}`; ctx.textAlign = 'center';
-      ctx.fillText('POR APENAS', 0, -boxH / 2 + 50);
-    }
-    let x = -total / 2; const base = isPromo ? 105 : 80;
-    ctx.textAlign = 'left'; ctx.fillStyle = theme.priceFg;
-    ctx.font = `800 70px ${FONT}`; ctx.fillText('R$', x, base - 95); x += wRs + 20;
-    ctx.font = `900 230px ${FONT}`; ctx.fillText(ri, x, base); x += wInt + 6;
-    ctx.font = `900 96px ${FONT}`; ctx.fillText(',' + ce, x, base - 120);
-    if (unit) { ctx.font = `800 52px ${FONT}`; ctx.fillText(unit, x, base - 10); }
+    drawPriceTag(ctx, { styleId: state.priceStyle, theme, price, unit: UNITS[p.unit]?.short || '', isPromo, t: lt });
     ctx.restore();
   }
 
@@ -577,4 +556,113 @@ export function drawFrame(ctx, state, assets, timeline, t) {
   if (seg.type === 'product') drawFooter(ctx, theme, state);
   ctx.restore();
   return seg;
+}
+
+/* ------------------------------ Selos de preço ------------------------------ */
+
+function tagShape(ctx, shape, w, h) {
+  const x = -w / 2, y = -h / 2;
+  ctx.beginPath();
+  if (shape === 'burst') {
+    const n = 22, rx = w / 2 + 70, ry = h / 2 + 70;
+    for (let i = 0; i < n * 2; i++) {
+      const a = (i * Math.PI) / n, k = i % 2 ? 0.86 : 1;
+      ctx.lineTo(Math.cos(a) * rx * k, Math.sin(a) * ry * k);
+    }
+    ctx.closePath();
+  } else if (shape === 'tag') {
+    const notch = 80, r = 30;
+    ctx.moveTo(x + notch, y);
+    ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + notch, y + h); ctx.lineTo(x - 10, 0); ctx.closePath();
+  } else if (shape === 'bubble') {
+    const r = 50;
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.lineTo(x + 180, y + h); ctx.lineTo(x + 60, y + h + 70); ctx.lineTo(x + 110, y + h);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  } else if (shape === 'arrow') {
+    ctx.moveTo(x, y); ctx.lineTo(x + w - 40, y); ctx.lineTo(x + w + 50, 0); ctx.lineTo(x + w - 40, y + h);
+    ctx.lineTo(x, y + h); ctx.lineTo(x + 50, 0); ctx.closePath();
+  } else if (shape === 'ticket') {
+    const r = 36;
+    ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, -r); ctx.arc(x + w, 0, r, -Math.PI / 2, Math.PI / 2, true);
+    ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, r); ctx.arc(x, 0, r, Math.PI / 2, -Math.PI / 2, true); ctx.closePath();
+  } else {
+    const r = shape === 'square' ? 8 : 44;
+    rr(ctx, x, y, w, h, r);
+  }
+}
+
+/** Desenha o selo de preço centralizado na origem. opts: { styleId, theme, price, unit, isPromo, t } */
+export function drawPriceTag(ctx, { styleId, theme, price, unit = '', isPromo = false, t = 2 }) {
+  const st = PRICE_STYLES.find(s => s.id === styleId) || PRICE_STYLES[0];
+  const bg = st.bg || theme.priceBg, fg = st.fg || theme.priceFg;
+  const [ri, ce] = fmtPrice(price).split(',');
+  ctx.save();
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `900 230px ${FONT}`; const wInt = ctx.measureText(ri).width;
+  ctx.font = `900 96px ${FONT}`; const wCe = ctx.measureText(',' + ce).width;
+  ctx.font = `800 70px ${FONT}`; const wRs = ctx.measureText('R$').width;
+  ctx.font = `800 52px ${FONT}`; const wU = unit ? ctx.measureText(unit).width : 0;
+  const total = wRs + 20 + wInt + Math.max(wCe, wU) + 10;
+  const boxW = Math.max(total + 120, 560), boxH = 290;
+  // preços grandes (ex.: 1.899,90) encolhem para caber na tela
+  const fit = Math.min(1, 900 / (boxW + (st.shape === 'burst' ? 140 : st.shape === 'arrow' ? 100 : 0)));
+  ctx.scale(fit, fit);
+
+  // Fundo do selo
+  ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 16;
+  if (st.border === 'stripes') {
+    const pc = document.createElement('canvas'); pc.width = pc.height = 40;
+    const px = pc.getContext('2d'); px.fillStyle = '#ffd400'; px.fillRect(0, 0, 40, 40);
+    px.fillStyle = '#111'; px.beginPath(); px.moveTo(0, 0); px.lineTo(20, 0); px.lineTo(0, 20); px.fill();
+    px.beginPath(); px.moveTo(40, 0); px.lineTo(40, 20); px.lineTo(20, 40); px.lineTo(0, 40); px.fill();
+    ctx.fillStyle = ctx.createPattern(pc, 'repeat');
+    rr(ctx, -boxW / 2 - 22, -boxH / 2 - 22, boxW + 44, boxH + 44, 30); ctx.fill();
+    ctx.shadowColor = 'transparent';
+  }
+  ctx.fillStyle = bg; tagShape(ctx, st.shape, boxW, boxH); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  if (st.border === 'dashed') {
+    ctx.setLineDash([22, 14]); ctx.lineWidth = 7; ctx.strokeStyle = fg;
+    rr(ctx, -boxW / 2 + 18, -boxH / 2 + 18, boxW - 36, boxH - 36, 30); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (st.shape === 'tag') { // furo da etiqueta
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(-boxW / 2 + 40, 0, 16, 0, 7); ctx.fill();
+  }
+  if (st.shine) { // brilho passando
+    ctx.save(); tagShape(ctx, st.shape, boxW, boxH); ctx.clip();
+    const sx = ((t * 0.6) % 1.6 - 0.3) * boxW * 1.6 - boxW;
+    const g = ctx.createLinearGradient(sx, 0, sx + 160, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-boxW, -boxH, boxW * 2, boxH * 2); ctx.restore();
+  }
+
+  // Texto do preço
+  const off = st.shape === 'tag' ? 30 : st.shape === 'arrow' ? 10 : 0;
+  if (isPromo && !st.label) {
+    ctx.fillStyle = fg; ctx.font = `900 40px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText('POR APENAS', off, -boxH / 2 + 50);
+  }
+  let x = -total / 2 + off; const base = isPromo && !st.label ? 105 : 80;
+  ctx.textAlign = 'left'; ctx.fillStyle = fg;
+  ctx.font = `800 70px ${FONT}`; ctx.fillText('R$', x, base - 95); x += wRs + 20;
+  ctx.font = `900 230px ${FONT}`; ctx.fillText(ri, x, base); x += wInt + 6;
+  ctx.font = `900 96px ${FONT}`; ctx.fillText(',' + ce, x, base - 120);
+  if (unit) { ctx.font = `800 52px ${FONT}`; ctx.fillText(unit, x, base - 10); }
+
+  // Faixa com a palavra (OFERTA, PROMOÇÃO...)
+  if (st.label) {
+    const lb = st.labelBg || (theme.accent !== bg ? theme.accent : '#111');
+    ctx.save(); ctx.translate(st.labelX || 0, -boxH / 2 - (st.shape === 'burst' ? 70 : 18)); ctx.rotate(st.labelTilt ?? -0.06);
+    ctx.font = `900 74px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(st.label).width;
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+    ctx.fillStyle = lb; rr(ctx, -tw / 2 - 34, -52, tw + 68, 104, 18); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = st.labelFg || contrastOn(lb); ctx.fillText(st.label, 0, 4);
+    ctx.restore();
+  }
+  ctx.restore();
 }

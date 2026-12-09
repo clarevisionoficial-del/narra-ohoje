@@ -4,13 +4,14 @@ Site para donos de supermercado criarem **vídeos de ofertas com locução** em 
 
 ## O que o lojista faz
 
-1. **Loja** – envia a logo, nome, WhatsApp, endereço e validade das ofertas.
+1. **Loja** – escolhe o **tipo de loja** (Supermercado, Açougue, Hortifrúti, Farmácia, Eletrodomésticos, Móveis, Roupas e Calçados), envia a logo, nome, WhatsApp, endereço e validade das ofertas.
 2. **Tema** – escolhe um fundo pronto (5 de Natal + Ofertão, Hortifrúti, Açougue) ou envia a própria imagem.
-3. **Produtos** – escolhe entre 54 produtos já configurados, com **foto real sem fundo** (ceia de Natal com chester, peru, pernil, panetone; mercearia; bebidas; açougue; hortifrúti; laticínios; limpeza) ou cria um novo. Coloca o preço, a unidade (un, kg, dúzia...) e marca **"Em promoção"** para mostrar "DE R$ X POR R$ Y" com selo de desconto. Pode trocar o ícone por foto do produto.
-4. **Voz** – escolhe entre 8 vozes (4 femininas, 4 masculinas) e pode ouvir cada uma. O roteiro é montado sozinho (preço falado por extenso) e pode ser editado.
-5. **Gerar** – o vídeo vertical 1080×1920 (Reels/Stories/Status) é montado com a narração e aparece o botão **Baixar**.
+3. **Selo do preço** – escolhe o fundo que fica atrás do preço: Clássico, Oferta, Promoção, Super Oferta, Imperdível, Só Hoje, Liquida, Preço Baixo, Black Friday ou Oferta de Natal.
+4. **Produtos** – escolhe entre 97 produtos já configurados, com **foto real sem fundo**, filtrados pelo tipo de loja (ceia de Natal, mercearia, bebidas, açougue, hortifrúti, laticínios, limpeza, farmácia, eletrodomésticos, móveis, moda) ou cria um novo. Coloca o preço, a unidade (un, kg, dúzia...) e marca **"Em promoção"** para mostrar "DE R$ X POR R$ Y" com selo de desconto. Pode trocar o ícone por foto do produto.
+5. **Voz** – escolhe entre 8 vozes e pode ouvir cada uma. O roteiro é montado sozinho (preço falado por extenso), pode ser gerado com IA e editado.
+6. **Gerar** – o vídeo vertical 1080×1920 (Reels/Stories/Status) é montado com a narração e aparece o botão **Baixar**.
 
-A prévia animada aparece ao lado o tempo todo, antes de gerar.
+A prévia animada aparece ao lado o tempo todo, antes de gerar. Enquanto o lojista ainda não adicionou produtos, a prévia mostra 3 produtos de exemplo do tipo de loja escolhido.
 
 ## Como funciona
 

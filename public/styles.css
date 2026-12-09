@@ -145,3 +145,13 @@ textarea { resize: vertical; }
 .btn.ai { background: linear-gradient(90deg, #6d28d9, #db2777); color: #fff; box-shadow: 0 3px 0 #4c1d95; }
 .btn.ai:disabled { opacity: .6; cursor: wait; }
 .ai-row select { width: auto; margin: 0; padding: 9px 10px; }
+
+.lbl-top { margin-top: 0; margin-bottom: 8px; }
+.niches { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.niche { border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 8px 12px; font-weight: 800; font-size: 14px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.niche.on { border-color: var(--red); background: #fff5f5; color: var(--red); }
+.price-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pstyle { border: 3px solid transparent; border-radius: 14px; padding: 0; background: none; cursor: pointer; text-align: center; }
+.pstyle canvas { width: 100%; aspect-ratio: 300/190; display: block; border-radius: 10px; }
+.pstyle .nm { font-size: 12px; font-weight: 800; padding: 5px 0 2px; }
+.pstyle.on { border-color: var(--red); }

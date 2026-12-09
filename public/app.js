@@ -1,5 +1,5 @@
-import { PRESET_PRODUCTS, THEMES, UNITS } from './data.js';
-import { W, H, buildTimeline, drawFrame, parsePrice, priceWords, getTheme, productLine, introLine, outroLine, validProducts } from './render.js';
+import { PRESET_PRODUCTS, THEMES, UNITS, NICHES, PRICE_STYLES } from './data.js';
+import { W, H, buildTimeline, drawFrame, drawPriceTag, parsePrice, priceWords, getTheme, productLine, introLine, outroLine, validProducts } from './render.js';
 
 const $ = id => document.getElementById(id);
 const MAX_PRODUCTS = 15;
@@ -9,7 +9,7 @@ const THEME_ICONS = { 'natal-classico': '🎄', 'natal-verde': '🎅', 'noite-fe
 /* ------------------------------ Estado ------------------------------ */
 const defaultState = () => ({
   store: { name: '', phone: '', address: '', validity: '', logo: null },
-  themeId: 'natal-classico', customBg: null, title: '',
+  themeId: 'natal-classico', customBg: null, title: '', niche: 'mercado', priceStyle: 'classico',
   products: [], voiceId: null, introText: '', outroText: '',
 });
 let state = load();
@@ -142,7 +142,7 @@ function renderThemes() {
       : t.type === 'rays' ? `repeating-conic-gradient(${t.c1} 0 10deg, ${t.c2} 10deg 20deg)`
       : `radial-gradient(circle at 50% 40%, ${t.c1}, ${t.c2})`;
     b.innerHTML = `<div class="sw" style="background:${bg}">${t.natal ? '<span class="tag">NATAL</span>' : ''}${THEME_ICONS[t.id] || ''}</div><div class="nm">${t.name}</div>`;
-    b.onclick = () => { state.themeId = t.id; renderThemes(); changed(); };
+    b.onclick = () => { state.themeId = t.id; renderThemes(); renderPriceStyles(); changed(); };
     box.appendChild(b);
   }
   const up = document.createElement('label');
@@ -162,10 +162,61 @@ function renderThemes() {
   box.appendChild(up);
 }
 
+/* ------------------------------ Tipo de loja ------------------------------ */
+const currentNiche = () => NICHES.find(n => n.id === state.niche) || NICHES[0];
+function renderNiches() {
+  const box = $('niches'); box.innerHTML = '';
+  for (const n of NICHES) {
+    const b = document.createElement('button');
+    b.className = 'niche' + (n.id === currentNiche().id ? ' on' : '');
+    b.innerHTML = `<span>${n.icon}</span>${n.name}`;
+    b.onclick = () => {
+      state.niche = n.id; activeCat = n.cats[0]; $('presetSearch').value = '';
+      renderNiches(); renderCats(); renderPresets(); loadDemo().then(changed); changed();
+    };
+    box.appendChild(b);
+  }
+}
+// Produtos de exemplo do segmento: aparecem na prévia enquanto o lojista não adiciona os dele
+let demoProducts = [];
+async function loadDemo() {
+  demoProducts = currentNiche().demo.map(([id, price, old]) => {
+    const pr = PRESET_PRODUCTS.find(x => x.id === id);
+    return { id: 'demo-' + id, name: pr.name, img: pr.img, unit: pr.unit, price, oldPrice: old || '', promo: !!old, photo: null };
+  });
+  await Promise.all(demoProducts.map(loadProductAsset));
+}
+function viewState() {
+  return validProducts(state).length ? state : { ...state, products: demoProducts };
+}
+
+/* ------------------------------ Selo do preço ------------------------------ */
+function renderPriceStyles() {
+  const box = $('priceStyles'); box.innerHTML = '';
+  const theme = getTheme(state);
+  for (const st of PRICE_STYLES) {
+    const b = document.createElement('button');
+    b.className = 'pstyle' + (state.priceStyle === st.id ? ' on' : '');
+    const c = document.createElement('canvas'); c.width = 300; c.height = 190;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(150, 95, 10, 150, 95, 200);
+    g.addColorStop(0, theme.c1); g.addColorStop(1, theme.c2);
+    x.fillStyle = g; x.fillRect(0, 0, 300, 190);
+    x.save(); x.translate(150, 112); x.scale(0.26, 0.26);
+    drawPriceTag(x, { styleId: st.id, theme, price: 9.99, unit: '', isPromo: false, t: 1.2 });
+    x.restore();
+    b.appendChild(c);
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = st.name; b.appendChild(nm);
+    b.onclick = () => { state.priceStyle = st.id; renderPriceStyles(); changed(); };
+    box.appendChild(b);
+  }
+}
+
 /* ------------------------------ Produtos ------------------------------ */
 let activeCat = 'Ceia de Natal';
 function renderCats() {
-  const cats = [...new Set(PRESET_PRODUCTS.map(p => p.cat))];
+  const cats = currentNiche().cats;
+  if (!cats.includes(activeCat)) activeCat = cats[0];
   $('cats').innerHTML = '';
   for (const c of cats) {
     const b = document.createElement('button');
@@ -178,7 +229,8 @@ function renderCats() {
 const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function renderPresets() {
   const q = norm($('presetSearch').value.trim());
-  const list = q ? PRESET_PRODUCTS.filter(p => norm(p.name).includes(q)) : PRESET_PRODUCTS.filter(p => p.cat === activeCat);
+  const nicheCats = currentNiche().cats;
+  const list = q ? PRESET_PRODUCTS.filter(p => nicheCats.includes(p.cat) && norm(p.name).includes(q)) : PRESET_PRODUCTS.filter(p => p.cat === activeCat);
   const box = $('presets'); box.innerHTML = '';
   const names = new Set(state.products.map(p => p.name));
   for (const p of list) {
@@ -382,12 +434,16 @@ const ctx = canvas.getContext('2d');
 let timeline = buildTimeline(state);
 let previewPlaying = true, previewStart = performance.now(), pausedAt = 0, focusId = null, rendering = false;
 
-function refreshTimeline() { timeline = buildTimeline(state); }
+function refreshTimeline() { timeline = buildTimeline(viewState()); updatePreviewInfo(); }
+function updatePreviewInfo() {
+  if (focusId) return;
+  $('previewInfo').textContent = validProducts(state).length ? 'Prévia' : `Prévia com produtos de exemplo (${currentNiche().name})`;
+}
 function focusProduct(id) {
   if (focusId === id) return;
   focusId = id; previewStart = performance.now();
   $('previewInfo').innerHTML = 'Mostrando o produto · <a href="#" id="seeAll">ver vídeo todo</a>';
-  $('seeAll').onclick = e => { e.preventDefault(); focusId = null; previewStart = performance.now(); $('previewInfo').textContent = 'Prévia'; };
+  $('seeAll').onclick = e => { e.preventDefault(); focusId = null; previewStart = performance.now(); updatePreviewInfo(); };
 }
 function previewTime(now) {
   const el = previewPlaying ? (now - previewStart) / 1000 : pausedAt;
@@ -398,7 +454,7 @@ function previewTime(now) {
   return el % timeline.total;
 }
 function loop(now) {
-  if (!rendering) drawFrame(ctx, state, assets, timeline, previewTime(now));
+  if (!rendering) drawFrame(ctx, viewState(), assets, timeline, previewTime(now));
   requestAnimationFrame(loop);
 }
 $('playPause').onclick = () => {
@@ -510,7 +566,12 @@ $('addCustom').onclick = () => addProduct({});
 (async function init() {
   canvas.width = W; canvas.height = H;
   await syncAssets();
-  initStore(); renderThemes(); renderCats(); renderPresets(); renderProducts(); initScript(); updateScript();
+  if (!NICHES.some(n => n.id === state.niche)) state.niche = 'mercado';
+  if (!PRICE_STYLES.some(p => p.id === state.priceStyle)) state.priceStyle = 'classico';
+  activeCat = currentNiche().cats[0];
+  await document.fonts.ready;
+  await loadDemo();
+  initStore(); renderNiches(); renderThemes(); renderPriceStyles(); renderCats(); renderPresets(); renderProducts(); initScript(); updateScript();
   refreshTimeline();
   requestAnimationFrame(loop);
   initVoices();

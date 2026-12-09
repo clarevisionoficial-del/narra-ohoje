@@ -23,6 +23,8 @@
       <!-- 1. Loja -->
       <div class="card">
         <h2><span class="step">1</span> Sua loja</h2>
+        <label class="lbl-top">Tipo de loja</label>
+        <div class="niches" id="niches"></div>
         <div class="logo-row">
           <label class="logo-drop" id="logoDrop">
             <img id="logoImg" alt="" hidden />
@@ -59,9 +61,16 @@
         <label>Título do vídeo<input id="videoTitle" placeholder="Usa o título do tema" maxlength="30" /></label>
       </div>
 
-      <!-- 3. Produtos -->
+      <!-- 3. Selo do preço -->
       <div class="card">
-        <h2><span class="step">3</span> Produtos <small id="prodCount"></small></h2>
+        <h2><span class="step">3</span> Selo do preço</h2>
+        <p class="hint" style="margin-top:-6px">O fundo que aparece atrás do preço em cada produto.</p>
+        <div class="price-styles" id="priceStyles"></div>
+      </div>
+
+      <!-- 4. Produtos -->
+      <div class="card">
+        <h2><span class="step">4</span> Produtos <small id="prodCount"></small></h2>
         <div class="add-bar">
           <input id="presetSearch" placeholder="🔎 Buscar produto pronto (ex.: panetone, picanha...)" />
           <button class="btn ghost" id="addCustom">+ Produto novo</button>
@@ -74,7 +83,7 @@
 
       <!-- 4. Voz -->
       <div class="card">
-        <h2><span class="step">4</span> Voz do locutor</h2>
+        <h2><span class="step">5</span> Voz do locutor</h2>
         <div class="voices" id="voices"></div>
         <details class="script" id="scriptBox">
           <summary>Roteiro da locução (editar ou gerar com IA ✨)</summary>
@@ -97,7 +106,7 @@
 
       <!-- 5. Gerar -->
       <div class="card generate">
-        <h2><span class="step">5</span> Gerar vídeo</h2>
+        <h2><span class="step">6</span> Gerar vídeo</h2>
         <button class="btn primary big" id="generateBtn">🎬 Gerar vídeo com locução</button>
         <div class="demo-alert" id="demoAlert" hidden>
           <b>A voz ainda não está ligada.</b> O servidor está sem a chave da ElevenLabs, então o vídeo sai com <b>bipes</b> no lugar da narração.
