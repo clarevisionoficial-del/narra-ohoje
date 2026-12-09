@@ -35,7 +35,8 @@ export function createClient(url, anonKey) {
     try {
       r = await fetch(url + path, { method, headers: h, body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body) });
     } catch {
-      return { error: { message: 'Sem conexão com o servidor de login. Verifique a internet.' } };
+      console.error('Falha de rede ao chamar', url + path);
+      return { error: { message: `Sem conexão com o servidor de login (${new URL(url).host}). Verifique a internet.` } };
     }
     if (raw) return { response: r };
     const text = await r.text();
