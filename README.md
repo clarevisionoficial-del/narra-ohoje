@@ -25,6 +25,7 @@ public/          site (HTML, CSS, JS — sem build)
   render.js      desenho do vídeo, roteiro e preço por extenso
   app.js         tela do editor, prévia e geração
 api/             funções serverless (Vercel): /api/tts e /api/voices
+netlify/         as mesmas funções para a Netlify
 lib/tts.js       integração ElevenLabs + vozes
 server.js        servidor Node sem dependências (para rodar local ou em VPS)
 ```
@@ -44,6 +45,13 @@ ELEVENLABS_API_KEY=sua_chave node server.js
 2. Framework: **Other**. Não precisa de comando de build.
 3. Em **Settings → Environment Variables**, crie `ELEVENLABS_API_KEY` com a sua chave.
 4. Deploy. Pronto.
+
+## Publicar na Netlify (grátis)
+
+1. Em app.netlify.com → **Add new site → Import an existing project** → escolha este repositório do GitHub.
+2. Deixe o comando de build vazio. A pasta de publicação (`public`) e as funções já vêm do `netlify.toml`.
+3. Em **Site configuration → Environment variables**, crie `ELEVENLABS_API_KEY` com a sua chave.
+4. Deploy (se criou a variável depois, faça **Trigger deploy** de novo).
 
 Também roda em Render, Railway ou qualquer VPS com `npm start`.
 
