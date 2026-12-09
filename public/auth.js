@@ -38,11 +38,31 @@ export async function initAuth(cfg, { onLogout } = {}) {
 
   return new Promise(resolve => {
     let done = false;
-    const enter = s => {
-      session = s;
+    let pollTimer = null;
+    const open = s => {
+      clearInterval(pollTimer);
       gate.hidden = true; document.body.classList.remove('locked');
       showUserBar();
       if (!done) { done = true; resolve(s.user); }
+    };
+    const enter = async s => {
+      session = s;
+      const st = await checkAccess();
+      if (st === 'ok') return open(s);
+      // Logado, mas a compra ainda não apareceu: tela de espera que confere sozinha
+      $('pendingEmail').textContent = s.user?.email || '';
+      showForm('pending');
+      if (st === 'erro') showGateMsg('Não foi possível conferir seu acesso agora. Tentando de novo…', true);
+      clearInterval(pollTimer);
+      pollTimer = setInterval(async () => { if (await checkAccess() === 'ok') open(s); }, 15000);
+      $('pendingCheck').onclick = async () => {
+        const b = $('pendingCheck'); busy(b, true, 'Verificando…');
+        const r = await checkAccess();
+        busy(b, false, 'Já paguei, verificar agora');
+        if (r === 'ok') open(s);
+        else showGateMsg(r === 'erro' ? 'Não foi possível conferir agora. Tente de novo.' : 'Ainda não encontramos a compra aprovada para este e-mail.', true);
+      };
+      $('pendingLogout').onclick = e => { e.preventDefault(); sb.auth.signOut(); };
     };
     sb.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') { recovering = true; showForm('newpass'); return; }
@@ -61,8 +81,16 @@ export async function initAuth(cfg, { onLogout } = {}) {
 const $ = id => document.getElementById(id);
 function showGateMsg(msg, err = false) { const m = $('authMsg'); m.textContent = msg || ''; m.className = 'auth-msg' + (err ? ' err' : ' ok'); m.hidden = !msg; }
 function showForm(which) {
-  for (const f of ['login', 'forgot', 'newpass']) $(`form-${f}`).hidden = f !== which;
+  for (const f of ['login', 'signup', 'forgot', 'newpass', 'pending']) $(`form-${f}`).hidden = f !== which;
   showGateMsg('');
+}
+/** 'ok' = liberado, 'nao' = sem compra aprovada, 'erro' = não deu para conferir */
+async function checkAccess() {
+  try {
+    const { data, error } = await sb.rpc('meu_acesso');
+    if (error) return 'erro';
+    return data?.ativo ? 'ok' : 'nao';
+  } catch { return 'erro'; }
 }
 function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
 
@@ -75,6 +103,27 @@ function wireGate() {
     busy(btn, false, 'Entrar');
     if (error) return showGateMsg(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message, true);
     $('authGate')._enter(data.session);
+  };
+  $('toSignup').onclick = e => { e.preventDefault(); $('signEmail').value = $('authEmail').value; showForm('signup'); };
+  $('toLogin').onclick = e => { e.preventDefault(); showForm('login'); };
+  $('form-signup').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('signEmail').value.trim().toLowerCase(), p1 = $('signPass').value, p2 = $('signPass2').value;
+    if (p1.length < 6) return showGateMsg('A senha precisa ter pelo menos 6 caracteres.', true);
+    if (p1 !== p2) return showGateMsg('As senhas não são iguais.', true);
+    const btn = $('form-signup').querySelector('button');
+    busy(btn, true, 'Criando…');
+    const { data, error } = await sb.auth.signUp({ email, password: p1, options: { emailRedirectTo: location.origin + location.pathname } });
+    busy(btn, false, 'Criar conta');
+    if (error) {
+      if (/already|registered|exists/i.test(error.message)) return showGateMsg('Este e-mail já tem conta. Clique em "Entrar".', true);
+      if (/signups? not allowed|disabled/i.test(error.message)) return showGateMsg('O cadastro está fechado no momento. Fale com o suporte.', true);
+      return showGateMsg(error.message, true);
+    }
+    if (data.session) return $('authGate')._enter(data.session);
+    // Projeto com confirmação de e-mail ligada
+    showForm('login'); $('authEmail').value = email;
+    showGateMsg('Conta criada! Confirme pelo link que enviamos para o seu e-mail e depois entre.');
   };
   $('forgotLink').onclick = e => { e.preventDefault(); $('forgotEmail').value = $('authEmail').value; showForm('forgot'); };
   $('backLogin').onclick = e => { e.preventDefault(); showForm('login'); };

@@ -77,15 +77,33 @@ para assistir, baixar de novo ou excluir.
 
 1. Crie uma conta grátis em **supabase.com** → **New project** (região São Paulo).
 2. **SQL Editor → New query**: cole o arquivo `supabase/setup.sql` e clique em **Run** (cria o armazenamento privado dos vídeos).
-3. **Authentication → Sign In / Providers → Email**: desligue **Allow new users to sign up**
-   (assim só entra quem você cadastrar) e desligue **Confirm email**.
+3. **Authentication → Sign In / Providers**: deixe **Allow new users to sign up** ligado (o acesso é controlado pela compra)
+   e desligue **Confirm email**.
 4. **Authentication → URL Configuration**: em **Site URL** coloque o endereço do site (ex.: `https://seusite.netlify.app`).
    É para onde vai o link de "Esqueci minha senha".
 5. **Project Settings → API**: copie a **Project URL** e a **anon public key**.
 6. Na Netlify (**Site configuration → Environment variables**) crie `SUPABASE_URL` e `SUPABASE_ANON_KEY` e publique de novo.
 
-**Cadastrar um cliente:** Supabase → **Authentication → Users → Add user → Create new user** (e-mail + senha,
-marque *Auto Confirm User*). Para bloquear alguém: abra o usuário → **Ban user**, ou exclua.
+### Acesso liberado pela compra (SyncPay)
+
+O cliente cria a própria conta no site (**Criar minha conta**), com o aviso para usar **o mesmo e-mail da compra**.
+O acesso só abre quando esse e-mail tem uma compra aprovada:
+
+1. A SyncPay avisa o pagamento na Edge Function `syncpay-webhook` do Supabase (webhook do tipo `transaction`,
+   assinatura HMAC conferida). Status `completed` libera o e-mail na tabela `acessos`; reembolso/chargeback bloqueia.
+2. Quem entrou sem compra aprovada vê a tela "Acesso aguardando liberação", que confere sozinha a cada 15 s.
+3. `/api/tts` e `/api/roteiro` também recusam quem não tem acesso (não dá para burlar pelo navegador).
+
+Configuração (já feita): segredos `SYNCPAY_CLIENT_ID` e `SYNCPAY_CLIENT_SECRET` em Supabase → Edge Functions → Secrets;
+o webhook foi cadastrado na SyncPay pela própria função. No Supabase, **Allow new users to sign up** precisa estar **ligado**
+e **Confirm email** desligado.
+
+**Liberar alguém na mão** (cortesia, compra por fora): Supabase → Table Editor → `acessos` → Insert row
+(e-mail em minúsculas, status `ativo`, origem `manual`). **Bloquear:** mude o status para `bloqueado`.
+Histórico dos avisos recebidos: tabela `private.syncpay_eventos` (SQL Editor).
+
+Para liberar só um produto específico (se você vende outros na SyncPay), preencha `produtos_permitidos`
+em `private.syncpay_config` com o `reference_id` do produto.
 
 Sem `SUPABASE_URL`/`SUPABASE_ANON_KEY` o site abre sem login (bom para testar no computador).
 

@@ -32,7 +32,26 @@
         <label>Senha<input type="password" id="authPass" autocomplete="current-password" required /></label>
         <button class="btn primary big" type="submit">Entrar</button>
         <a href="#" id="forgotLink">Esqueci minha senha</a>
+        <p class="auth-switch">Primeiro acesso? <a href="#" id="toSignup">Criar minha conta</a></p>
       </form>
+      <form id="form-signup" hidden>
+        <h2>Criar conta</h2>
+        <div class="auth-warn">⚠️ Cadastre-se com o <b>mesmo e-mail que você usou na compra</b>. Assim seu acesso é liberado automaticamente.</div>
+        <label>E-mail da compra<input type="email" id="signEmail" autocomplete="username" required /></label>
+        <label>Crie uma senha<input type="password" id="signPass" autocomplete="new-password" minlength="6" required /></label>
+        <label>Repita a senha<input type="password" id="signPass2" autocomplete="new-password" minlength="6" required /></label>
+        <button class="btn primary big" type="submit">Criar conta</button>
+        <p class="auth-switch">Já tem conta? <a href="#" id="toLogin">Entrar</a></p>
+      </form>
+      <div id="form-pending" hidden>
+        <h2>Acesso aguardando liberação</h2>
+        <div class="auth-warn">Não encontramos uma compra aprovada para <b id="pendingEmail"></b>.</div>
+        <p class="pending-txt">O acesso é liberado <b>automaticamente</b> assim que o pagamento é aprovado — use o <b>mesmo e-mail da compra</b>.
+          Pix costuma cair em poucos minutos. Esta tela confere sozinha a cada 15 segundos.</p>
+        <p class="pending-txt">Comprou com outro e-mail? Saia e crie a conta com o e-mail da compra.</p>
+        <button class="btn primary big" type="button" id="pendingCheck">Já paguei, verificar agora</button>
+        <a href="#" id="pendingLogout">Sair e usar outro e-mail</a>
+      </div>
       <form id="form-forgot" hidden>
         <h2>Recuperar senha</h2>
         <label>E-mail<input type="email" id="forgotEmail" autocomplete="username" required /></label>

@@ -198,3 +198,8 @@ body.locked { overflow: hidden; }
 @media (max-width: 560px) { .vrow { grid-template-columns: 70px 1fr; } .vthumb { width: 70px; } .vact { grid-column: 1 / -1; } }
 .voices-head { grid-column: 1 / -1; font-weight: 800; font-size: 14px; margin: 6px 0 -2px; color: var(--ink); }
 .voice .hot { font-style: normal; font-size: 10px; background: #ffd400; color: #111; border-radius: 6px; padding: 1px 5px; margin-left: 4px; vertical-align: 2px; }
+.auth-warn { background: #fff6d6; border: 1.5px solid #f0c400; color: #5a4600; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.4; }
+.auth-switch { text-align: center; font-size: 13px; margin: 4px 0 0; color: #555; }
+.auth-card #form-pending { display: flex; flex-direction: column; gap: 12px; }
+.pending-txt { font-size: 13.5px; color: #444; line-height: 1.45; margin: 0; }
+.auth-card #form-pending a { text-align: center; font-size: 13px; color: #c4121b; font-weight: 600; }
