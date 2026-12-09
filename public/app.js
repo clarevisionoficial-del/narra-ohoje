@@ -1,0 +1,433 @@
+import { PRESET_PRODUCTS, THEMES, UNITS } from './data.js';
+import { W, H, buildTimeline, drawFrame, parsePrice, productLine, introLine, outroLine, validProducts } from './render.js';
+
+const $ = id => document.getElementById(id);
+const MAX_PRODUCTS = 15;
+const STORAGE_KEY = 'ofertas-video-v1';
+const THEME_ICONS = { 'natal-classico': '🎄', 'natal-verde': '🎅', 'noite-feliz': '🌙', 'natal-dourado': '✨', 'natal-candy': '🍬', ofertao: '🔥', hortifruti: '🥬', acougue: '🥩' };
+
+/* ------------------------------ Estado ------------------------------ */
+const defaultState = () => ({
+  store: { name: '', phone: '', address: '', validity: '', logo: null },
+  themeId: 'natal-classico', customBg: null, title: '',
+  products: [], voiceId: null, introText: '', outroText: '',
+});
+let state = load();
+const assets = { logo: null, bg: null, photos: new Map() };
+let voices = [];
+let demoMode = false;
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (s && s.store && Array.isArray(s.products)) return { ...defaultState(), ...s, store: { ...defaultState().store, ...s.store } };
+  } catch { /* sem armazenamento */ }
+  return defaultState();
+}
+let saveTimer;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch {
+      try { // sem espaço: salva sem as fotos dos produtos
+        const lite = { ...state, products: state.products.map(p => ({ ...p, photo: null })) };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
+      } catch { /* ignora */ }
+    }
+  }, 400);
+}
+function changed() { save(); refreshTimeline(); updateScript(); updateCounts(); }
+
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+/* ------------------------------ Imagens ------------------------------ */
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+async function fileToDataURL(file, max, keepAlpha) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url);
+    const s = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return keepAlpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function syncAssets() {
+  assets.logo = state.store.logo ? await loadImage(state.store.logo).catch(() => null) : null;
+  assets.bg = state.customBg ? await loadImage(state.customBg).catch(() => null) : null;
+  for (const p of state.products) if (p.photo) assets.photos.set(p.id, await loadImage(p.photo).catch(() => null));
+}
+
+/* ------------------------------ Loja ------------------------------ */
+function initStore() {
+  const map = { storeName: 'name', storePhone: 'phone', storeAddress: 'address', storeValidity: 'validity' };
+  for (const [id, key] of Object.entries(map)) {
+    $(id).value = state.store[key] || '';
+    $(id).addEventListener('input', e => { state.store[key] = e.target.value; changed(); });
+  }
+  $('videoTitle').value = state.title || '';
+  $('videoTitle').addEventListener('input', e => { state.title = e.target.value; changed(); });
+  $('logoInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    state.store.logo = await fileToDataURL(f, 800, true);
+    assets.logo = await loadImage(state.store.logo);
+    showLogo(); changed(); e.target.value = '';
+  });
+  $('removeLogo').addEventListener('click', () => { state.store.logo = null; assets.logo = null; showLogo(); changed(); });
+  showLogo();
+}
+function showLogo() {
+  const has = !!state.store.logo;
+  $('logoImg').hidden = !has; $('logoHint').hidden = has; $('removeLogo').hidden = !has;
+  if (has) $('logoImg').src = state.store.logo;
+}
+
+/* ------------------------------ Temas ------------------------------ */
+function renderThemes() {
+  const box = $('themes'); box.innerHTML = '';
+  for (const t of THEMES) {
+    const b = document.createElement('button');
+    b.className = 'theme' + (state.themeId === t.id ? ' on' : '');
+    const bg = t.type === 'candy'
+      ? `repeating-linear-gradient(45deg, ${t.c1} 0 14px, #fff 14px 28px)`
+      : t.type === 'rays' ? `repeating-conic-gradient(${t.c1} 0 10deg, ${t.c2} 10deg 20deg)`
+      : `radial-gradient(circle at 50% 40%, ${t.c1}, ${t.c2})`;
+    b.innerHTML = `<div class="sw" style="background:${bg}">${t.natal ? '<span class="tag">NATAL</span>' : ''}${THEME_ICONS[t.id] || ''}</div><div class="nm">${t.name}</div>`;
+    b.onclick = () => { state.themeId = t.id; renderThemes(); changed(); };
+    box.appendChild(b);
+  }
+  const up = document.createElement('label');
+  up.className = 'theme upload' + (state.themeId === 'custom' ? ' on' : '');
+  up.innerHTML = state.customBg
+    ? `<div class="sw" style="background:url(${state.customBg}) center/cover"></div><div class="nm">Minha imagem</div>`
+    : `<div class="sw">+ Enviar fundo</div><div class="nm">Minha imagem</div>`;
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    state.customBg = await fileToDataURL(f, 1400, false);
+    assets.bg = await loadImage(state.customBg);
+    state.themeId = 'custom'; renderThemes(); changed();
+  };
+  up.appendChild(inp);
+  up.addEventListener('click', e => { if (state.customBg && state.themeId !== 'custom' && e.target !== inp) { e.preventDefault(); state.themeId = 'custom'; renderThemes(); changed(); } });
+  box.appendChild(up);
+}
+
+/* ------------------------------ Produtos ------------------------------ */
+let activeCat = 'Ceia de Natal';
+function renderCats() {
+  const cats = [...new Set(PRESET_PRODUCTS.map(p => p.cat))];
+  $('cats').innerHTML = '';
+  for (const c of cats) {
+    const b = document.createElement('button');
+    b.className = 'cat' + (c === activeCat && !$('presetSearch').value ? ' on' : '');
+    b.textContent = c;
+    b.onclick = () => { activeCat = c; $('presetSearch').value = ''; renderCats(); renderPresets(); };
+    $('cats').appendChild(b);
+  }
+}
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function renderPresets() {
+  const q = norm($('presetSearch').value.trim());
+  const list = q ? PRESET_PRODUCTS.filter(p => norm(p.name).includes(q)) : PRESET_PRODUCTS.filter(p => p.cat === activeCat);
+  const box = $('presets'); box.innerHTML = '';
+  const names = new Set(state.products.map(p => p.name));
+  for (const p of list) {
+    const b = document.createElement('button');
+    b.className = 'preset' + (names.has(p.name) ? ' added' : '');
+    b.textContent = `${p.emoji} ${p.name}`;
+    b.onclick = () => addProduct({ name: p.name, emoji: p.emoji, unit: p.unit });
+    box.appendChild(b);
+  }
+  if (!list.length) box.innerHTML = `<p class="empty" style="margin:4px 0">Nada encontrado. Use “+ Produto novo”.</p>`;
+}
+function addProduct(base) {
+  if (state.products.length >= MAX_PRODUCTS) return showError(`Máximo de ${MAX_PRODUCTS} produtos por vídeo.`);
+  const p = { id: uid(), name: base.name || '', emoji: base.emoji || '🛒', unit: base.unit || 'un', price: '', oldPrice: '', promo: false, photo: null, customLine: '' };
+  state.products.push(p);
+  renderProducts(); renderPresets(); changed();
+  const row = document.querySelector(`[data-id="${p.id}"]`);
+  row?.querySelector(base.name ? '.in-price' : '.in-name')?.focus();
+  row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function renderProducts() {
+  const ul = $('products'); ul.innerHTML = '';
+  state.products.forEach((p, i) => {
+    const li = document.createElement('li'); li.className = 'prod'; li.dataset.id = p.id;
+    const unitOpts = Object.entries(UNITS).map(([k, u]) => `<option value="${k}" ${p.unit === k ? 'selected' : ''}>por ${u.label}</option>`).join('');
+    li.innerHTML = `
+      <label class="thumb" title="Trocar por foto do produto">${p.photo ? `<img src="${p.photo}" alt="">` : p.emoji}<small>${p.photo ? 'trocar' : '+ foto'}</small><input type="file" accept="image/*" hidden></label>
+      <div class="prod-main">
+        <div class="prod-row">
+          <input class="in-name" placeholder="Nome do produto" maxlength="40">
+          <div class="price-in"><span>R$</span><input class="in-price" inputmode="decimal" placeholder="0,00" maxlength="9"></div>
+        </div>
+        <div class="prod-row2">
+          <select class="in-unit">${unitOpts}</select>
+          <label class="promo-toggle"><input type="checkbox" class="in-promo" ${p.promo ? 'checked' : ''}> Em promoção</label>
+        </div>
+        <div class="old-price price-in" ${p.promo ? '' : 'hidden'}><span>De</span><input class="in-old" inputmode="decimal" placeholder="Preço antigo (ex.: 15,99)" maxlength="9" style="padding-left:40px"></div>
+      </div>
+      <div class="prod-actions">
+        <button class="icon-btn up" title="Subir">▲</button>
+        <button class="icon-btn down" title="Descer">▼</button>
+        <button class="icon-btn del" title="Remover">✕</button>
+      </div>`;
+    const q = s => li.querySelector(s);
+    q('.in-name').value = p.name; q('.in-price').value = p.price; q('.in-old').value = p.oldPrice;
+    q('.in-name').oninput = e => { p.name = e.target.value; changed(); };
+    q('.in-price').oninput = e => { p.price = e.target.value; changed(); };
+    q('.in-old').oninput = e => { p.oldPrice = e.target.value; changed(); };
+    q('.in-unit').onchange = e => { p.unit = e.target.value; changed(); };
+    q('.in-promo').onchange = e => { p.promo = e.target.checked; q('.old-price').hidden = !p.promo; if (p.promo) q('.in-old').focus(); changed(); };
+    q('.thumb input').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      p.photo = await fileToDataURL(f, 900, true);
+      assets.photos.set(p.id, await loadImage(p.photo));
+      renderProducts(); changed();
+    };
+    q('.up').onclick = () => { if (i > 0) { [state.products[i - 1], state.products[i]] = [state.products[i], state.products[i - 1]]; renderProducts(); changed(); } };
+    q('.down').onclick = () => { if (i < state.products.length - 1) { [state.products[i + 1], state.products[i]] = [state.products[i], state.products[i + 1]]; renderProducts(); changed(); } };
+    q('.del').onclick = () => { state.products.splice(i, 1); assets.photos.delete(p.id); renderProducts(); renderPresets(); changed(); };
+    li.addEventListener('focusin', () => focusProduct(p.id));
+    li.addEventListener('click', () => focusProduct(p.id));
+    ul.appendChild(li);
+  });
+  updateCounts();
+}
+function updateCounts() {
+  const n = state.products.length;
+  $('prodCount').textContent = n ? `(${n}/${MAX_PRODUCTS})` : '';
+  $('emptyProducts').hidden = n > 0;
+}
+
+/* ------------------------------ Vozes ------------------------------ */
+const sampleCache = new Map();
+let samplePlayer = null;
+async function initVoices() {
+  try {
+    const r = await fetch('api/voices');
+    const j = await r.json();
+    voices = j.voices || [];
+    demoMode = !!j.demo;
+  } catch {
+    showError('Não foi possível carregar as vozes. Verifique se o servidor está rodando.');
+  }
+  $('demoNote').hidden = !demoMode;
+  if (!state.voiceId || !voices.some(v => v.id === state.voiceId)) state.voiceId = voices[0]?.id || null;
+  renderVoices();
+}
+function renderVoices() {
+  const box = $('voices'); box.innerHTML = '';
+  for (const v of voices) {
+    const fem = /fem/i.test(v.gender || '');
+    const d = document.createElement('div');
+    d.className = 'voice' + (state.voiceId === v.id ? ' on' : '');
+    d.innerHTML = `<div class="av" style="background:${fem ? '#ffe3ec' : '#e3efff'}">${fem ? '👩' : '👨'}</div>
+      <div class="vt"><b>${v.name}</b><span>${v.gender || ''} · ${v.style || ''}</span></div>
+      <button class="play" title="Ouvir">▶</button>`;
+    d.onclick = () => { state.voiceId = v.id; renderVoices(); save(); };
+    const btn = d.querySelector('.play');
+    btn.onclick = async e => {
+      e.stopPropagation();
+      state.voiceId = v.id; renderVoices(); save();
+      const b2 = document.querySelectorAll('.voice .play')[voices.indexOf(v)];
+      try {
+        b2.classList.add('loading');
+        let url = sampleCache.get(v.id);
+        if (!url) {
+          const loja = state.store.name?.trim() || 'seu mercado';
+          const blob = await tts(`Olá! Eu sou a voz ${v.name}, e vou anunciar as ofertas do ${loja}!`, v.id);
+          url = URL.createObjectURL(blob); sampleCache.set(v.id, url);
+        }
+        samplePlayer?.pause();
+        samplePlayer = new Audio(url); samplePlayer.play();
+      } catch (err) { showError(err.message); }
+      finally { b2.classList.remove('loading'); }
+    };
+    box.appendChild(d);
+  }
+}
+async function tts(text, voiceId) {
+  const r = await fetch('api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voiceId }) });
+  if (!r.ok) {
+    let msg = 'Falha ao gerar a voz.';
+    try { msg = (await r.json()).error || msg; } catch { /* */ }
+    throw new Error(msg);
+  }
+  return r.blob();
+}
+
+/* ------------------------------ Roteiro ------------------------------ */
+function initScript() {
+  $('introText').value = state.introText || '';
+  $('outroText').value = state.outroText || '';
+  $('introText').oninput = e => { state.introText = e.target.value; save(); refreshTimeline(); };
+  $('outroText').oninput = e => { state.outroText = e.target.value; save(); refreshTimeline(); };
+}
+function updateScript() {
+  $('introText').placeholder = introLine({ ...state, introText: '' });
+  $('outroText').placeholder = outroLine({ ...state, outroText: '' });
+  const box = $('scriptLines');
+  const list = validProducts(state);
+  // Mantém o foco se o usuário estiver editando uma fala
+  const activeId = document.activeElement?.dataset?.pid;
+  if (box.dataset.sig === list.map(p => p.id).join() && activeId) {
+    list.forEach((p, i) => { const el = box.querySelector(`[data-pid="${p.id}"]`); if (el) el.placeholder = productLine({ ...p, customLine: '' }, i); });
+    return;
+  }
+  box.dataset.sig = list.map(p => p.id).join();
+  box.innerHTML = '';
+  list.forEach((p, i) => {
+    const l = document.createElement('label');
+    l.textContent = `${i + 1}. ${p.name}`;
+    const inp = document.createElement('input');
+    inp.dataset.pid = p.id; inp.value = p.customLine || ''; inp.maxLength = 300;
+    inp.placeholder = productLine({ ...p, customLine: '' }, i);
+    inp.oninput = e => { p.customLine = e.target.value; save(); refreshTimeline(); };
+    l.appendChild(inp); box.appendChild(l);
+  });
+}
+
+/* ------------------------------ Prévia ------------------------------ */
+const canvas = $('previewCanvas');
+const ctx = canvas.getContext('2d');
+let timeline = buildTimeline(state);
+let previewPlaying = true, previewStart = performance.now(), pausedAt = 0, focusId = null, rendering = false;
+
+function refreshTimeline() { timeline = buildTimeline(state); }
+function focusProduct(id) {
+  if (focusId === id) return;
+  focusId = id; previewStart = performance.now();
+  $('previewInfo').innerHTML = 'Mostrando o produto · <a href="#" id="seeAll">ver vídeo todo</a>';
+  $('seeAll').onclick = e => { e.preventDefault(); focusId = null; previewStart = performance.now(); $('previewInfo').textContent = 'Prévia'; };
+}
+function previewTime(now) {
+  const el = previewPlaying ? (now - previewStart) / 1000 : pausedAt;
+  if (focusId) {
+    const seg = timeline.segs.find(s => s.product?.id === focusId);
+    if (seg) return seg.start + Math.min(el % (seg.dur + 0.8), seg.dur - 0.3);
+  }
+  return el % timeline.total;
+}
+function loop(now) {
+  if (!rendering) drawFrame(ctx, state, assets, timeline, previewTime(now));
+  requestAnimationFrame(loop);
+}
+$('playPause').onclick = () => {
+  if (previewPlaying) { pausedAt = (performance.now() - previewStart) / 1000; previewPlaying = false; $('playPause').textContent = '▶️ Continuar'; }
+  else { previewStart = performance.now() - pausedAt * 1000; previewPlaying = true; $('playPause').textContent = '⏸️ Pausar'; }
+};
+
+/* ------------------------------ Gerar vídeo ------------------------------ */
+function pickMime() {
+  const opts = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4',
+    'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return opts.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+function setProgress(p, text) { $('progressBar').style.width = `${Math.round(p * 100)}%`; if (text) $('progressText').textContent = text; }
+function showError(msg) { const e = $('errorBox'); e.textContent = msg; e.hidden = !msg; if (msg) setTimeout(() => { if (e.textContent === msg) e.hidden = true; }, 7000); }
+
+async function generate() {
+  showError('');
+  const prods = validProducts(state);
+  if (!prods.length) return showError('Adicione pelo menos um produto com nome e preço.');
+  const badPromo = prods.find(p => p.promo && !(parsePrice(p.oldPrice) > parsePrice(p.price)));
+  if (badPromo) return showError(`“${badPromo.name}”: o preço antigo precisa ser maior que o preço da oferta.`);
+  if (!state.voiceId) return showError('Escolha uma voz.');
+  const mime = pickMime();
+  if (!mime || !canvas.captureStream) return showError('Seu navegador não grava vídeo. Use o Google Chrome ou Edge atualizado.');
+
+  $('generateBtn').disabled = true; $('result').hidden = true; $('progress').hidden = false;
+  rendering = true;
+  const actx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    // 1) Locução de cada cena
+    const draft = buildTimeline(state);
+    const buffers = new Array(draft.segs.length);
+    let done = 0;
+    setProgress(0.02, 'Gravando a locução…');
+    const queue = draft.segs.map((s, i) => i);
+    const worker = async () => {
+      while (queue.length) {
+        const i = queue.shift();
+        const blob = await tts(draft.segs[i].text, state.voiceId);
+        buffers[i] = await actx.decodeAudioData(await blob.arrayBuffer());
+        done++; setProgress(0.02 + 0.38 * (done / draft.segs.length), `Gravando a locução… (${done}/${draft.segs.length})`);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+
+    // 2) Linha do tempo com as durações reais
+    const tl = buildTimeline(state, buffers.map(b => b.duration));
+    await document.fonts.ready;
+
+    // 3) Grava canvas + áudio
+    setProgress(0.4, 'Montando o vídeo…');
+    await actx.resume();
+    const dest = actx.createMediaStreamDestination();
+    const vstream = canvas.captureStream(30);
+    const stream = new MediaStream([...vstream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 160_000 });
+    const chunks = [];
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const stopped = new Promise(r => (rec.onstop = r));
+
+    drawFrame(ctx, state, assets, tl, 0);
+    rec.start(500);
+    const t0 = actx.currentTime + 0.15;
+    tl.segs.forEach((s, i) => {
+      const src = actx.createBufferSource();
+      src.buffer = buffers[i]; src.connect(dest); src.start(t0 + s.audioStart);
+    });
+    await new Promise(resolve => {
+      const tick = () => {
+        const t = Math.max(0, actx.currentTime - t0);
+        drawFrame(ctx, state, assets, tl, Math.min(t, tl.total - 0.01));
+        setProgress(0.4 + 0.6 * Math.min(1, t / tl.total), `Montando o vídeo… ${Math.min(100, Math.round((t / tl.total) * 100))}%`);
+        if (t >= tl.total + 0.15) return resolve();
+        if (document.hidden) setTimeout(tick, 33); else requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    rec.stop(); await stopped;
+    vstream.getTracks().forEach(t => t.stop());
+
+    // 4) Resultado
+    const type = mime.split(';')[0];
+    const blob = new Blob(chunks, { type });
+    const url = URL.createObjectURL(blob);
+    $('resultVideo').src = url;
+    const ext = type.includes('mp4') ? 'mp4' : 'webm';
+    const slug = (state.store.name || 'ofertas').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '');
+    $('downloadBtn').href = url;
+    $('downloadBtn').download = `video-ofertas-${slug || 'mercado'}.${ext}`;
+    $('progress').hidden = true; $('result').hidden = false;
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (err) {
+    console.error(err);
+    $('progress').hidden = true;
+    showError(err.message || 'Algo deu errado ao gerar o vídeo.');
+  } finally {
+    rendering = false; $('generateBtn').disabled = false;
+    actx.close().catch(() => {});
+  }
+}
+$('generateBtn').onclick = generate;
+$('newBtn').onclick = () => { $('result').hidden = true; window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+/* ------------------------------ Início ------------------------------ */
+$('presetSearch').addEventListener('input', () => { renderCats(); renderPresets(); });
+$('addCustom').onclick = () => addProduct({});
+(async function init() {
+  canvas.width = W; canvas.height = H;
+  await syncAssets();
+  initStore(); renderThemes(); renderCats(); renderPresets(); renderProducts(); initScript(); updateScript();
+  refreshTimeline();
+  requestAnimationFrame(loop);
+  initVoices();
+})();
