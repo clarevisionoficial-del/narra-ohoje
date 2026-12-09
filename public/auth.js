@@ -25,15 +25,17 @@ export async function initAuth(cfg, { onLogout } = {}) {
   const gate = document.getElementById('authGate');
   gate.hidden = false;
   document.body.classList.add('locked');
+  const wasRecovery = /type=recovery/.test(location.hash); // ler antes: o cliente limpa o #hash
   try {
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-    sb = createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-  } catch {
-    showGateMsg('Não foi possível carregar o login. Verifique sua internet e recarregue a página.', true);
+    const { createClient } = await import('./sbmini.js');
+    sb = createClient(cfg.url, cfg.anonKey);
+  } catch (e) {
+    console.error(e);
+    showGateMsg(`Não foi possível iniciar o login (${e.message}). Recarregue a página.`, true);
     return new Promise(() => {}); // fica travado na tela de login
   }
 
-  let recovering = /type=recovery/.test(location.hash);
+  let recovering = wasRecovery;
   wireGate();
 
   return new Promise(resolve => {
@@ -101,7 +103,7 @@ function wireGate() {
     busy(btn, true, 'Entrando…');
     const { data, error } = await sb.auth.signInWithPassword({ email: $('authEmail').value.trim(), password: $('authPass').value });
     busy(btn, false, 'Entrar');
-    if (error) return showGateMsg(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message, true);
+    if (error) return showGateMsg(/invalid/i.test(error.message + error.code) ? 'E-mail ou senha incorretos.' : /not.?confirmed/i.test(error.message + error.code) ? 'Confirme seu e-mail pelo link que enviamos e tente de novo.' : error.message, true);
     $('authGate')._enter(data.session);
   };
   $('toSignup').onclick = e => { e.preventDefault(); $('signEmail').value = $('authEmail').value; showForm('signup'); };
@@ -116,8 +118,8 @@ function wireGate() {
     const { data, error } = await sb.auth.signUp({ email, password: p1, options: { emailRedirectTo: location.origin + location.pathname } });
     busy(btn, false, 'Criar conta');
     if (error) {
-      if (/already|registered|exists/i.test(error.message)) return showGateMsg('Este e-mail já tem conta. Clique em "Entrar".', true);
-      if (/signups? not allowed|disabled/i.test(error.message)) return showGateMsg('O cadastro está fechado no momento. Fale com o suporte.', true);
+      if (/already|registered|exists/i.test(error.message + (error.code || ''))) return showGateMsg('Este e-mail já tem conta. Clique em "Entrar".', true);
+      if (/signups? not allowed|signup_disabled|disabled/i.test(error.message + (error.code || ''))) return showGateMsg('O cadastro está fechado no momento. Fale com o suporte.', true);
       return showGateMsg(error.message, true);
     }
     if (data.session) return $('authGate')._enter(data.session);
