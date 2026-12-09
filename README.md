@@ -98,6 +98,15 @@ Configuração (já feita): segredos `SYNCPAY_CLIENT_ID` e `SYNCPAY_CLIENT_SECRE
 o webhook foi cadastrado na SyncPay pela própria função. No Supabase, **Allow new users to sign up** precisa estar **ligado**
 e **Confirm email** desligado.
 
+### Limite de 3 vídeos por dia
+
+Cada cliente pode gerar **3 vídeos por dia** (renova à meia-noite, horário de Brasília). O site mostra
+quantos ainda restam hoje e avisa que o limite é diário. O servidor só gera locução para um vídeo que foi
+"reservado" no limite do dia, então não dá para burlar pelo navegador. Se a geração falhar logo no começo
+(antes de 3 falas prontas), o vídeo volta para o limite.
+
+Mudar o limite de alguém: Table Editor → `acessos` → coluna `limite_diario`. (A sua conta está com 50.)
+
 **Liberar alguém na mão** (cortesia, compra por fora): Supabase → Table Editor → `acessos` → Insert row
 (e-mail em minúsculas, status `ativo`, origem `manual`). **Bloquear:** mude o status para `bloqueado`.
 Histórico dos avisos recebidos: tabela `private.syncpay_eventos` (SQL Editor).

@@ -35,3 +35,8 @@ $$;
 revoke all on function public.meu_acesso() from public, anon;
 grant execute on function public.meu_acesso() to authenticated;
 -- (funções syncpay_config_get/set e syncpay_registrar_evento: ver migração "acessos_syncpay" no Supabase)
+
+-- Limite diário de vídeos (padrão 3 por dia, horário de Brasília). Já aplicado no projeto.
+-- Tabela videos_gerados (1 linha por vídeo iniciado) e funções: meu_uso(), iniciar_video(),
+-- usar_tts(video), tts_ok(video), devolver_video(video). Ver migrações "limite_diario_*" no Supabase.
+-- Mudar o limite de um cliente: update public.acessos set limite_diario = 5 where email = 'cliente@email.com';

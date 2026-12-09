@@ -1,6 +1,6 @@
 // Servidor Node simples (sem dependências) para rodar no seu computador ou em qualquer
 // hospedagem Node (Render, Railway, VPS...). Uso:  ELEVENLABS_API_KEY=xxx node server.js
-import { requireUser, publicAuth } from './lib/auth.js';
+import { requireUser, publicAuth, useVideoTicket, markTtsOk } from './lib/auth.js';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -57,12 +57,14 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/tts') {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
-      { const auth = await requireUser(req.headers.authorization); if (!auth.ok) return sendJson(res, auth.status, auth.body); }
+      const auth = await requireUser(req.headers.authorization); if (!auth.ok) return sendJson(res, auth.status, auth.body);
+      const ticket = await useVideoTicket(auth, req.headers['x-video-id']); if (!ticket.ok) return sendJson(res, ticket.status, ticket.body);
       if (limited(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Muitas requisições. Aguarde um minuto.' });
       let raw = '';
       for await (const chunk of req) { raw += chunk; if (raw.length > 10_000) break; }
       const out = await synthesize(JSON.parse(raw || '{}'));
       if (out.status !== 200) return sendJson(res, out.status, out.body);
+      await markTtsOk(auth, req.headers['x-video-id']);
       res.writeHead(200, { 'Content-Type': out.contentType, 'Cache-Control': 'no-store', ...(out.demo ? { 'X-Demo-Mode': '1' } : {}) });
       return res.end(out.body);
     }

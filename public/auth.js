@@ -7,6 +7,11 @@ let session = null;
 
 export const authOn = () => !!sb;
 export const currentUser = () => session?.user || null;
+/** Chama uma função do banco (ex.: iniciar_video, meu_uso). */
+export async function rpc(name, args = {}) {
+  if (!sb) return { data: null, error: null };
+  return sb.rpc(name, args);
+}
 
 /** Cabeçalho para as rotas protegidas (/api/tts e /api/roteiro). */
 export async function authHeaders() {

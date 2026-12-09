@@ -1,5 +1,5 @@
 import { PRESET_PRODUCTS, THEMES, UNITS, NICHES, PRICE_STYLES } from './data.js';
-import { initAuth, authHeaders, saveVideo, authOn } from './auth.js';
+import { initAuth, authHeaders, saveVideo, authOn, rpc } from './auth.js';
 import { W, H, buildTimeline, drawFrame, drawPriceTag, parsePrice, priceWords, getTheme, productLine, introLine, outroLine, validProducts } from './render.js';
 
 const $ = id => document.getElementById(id);
@@ -395,16 +395,16 @@ function stopSample() {
   setSampleBtn('▶');
   samplePlayer = null; sampleVoice = null;
 }
-// Uma fala: tempo-limite de 30 s e até 3 tentativas (rede instável, servidor ocupado, limite da ElevenLabs)
+// Uma fala: tempo-limite de 60 s e até 3 tentativas (rede instável, servidor ocupado, limite da ElevenLabs)
 async function tts(text, voiceId) {
   let lastErr;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 30000);
+    const timer = setTimeout(() => ctrl.abort(), 60000);
     try {
       const r = await fetch('api/tts', {
         method: 'POST', signal: ctrl.signal,
-        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()), ...(videoTicket ? { 'X-Video-Id': videoTicket } : {}) },
         body: JSON.stringify({ text, voiceId }),
       });
       if (r.ok) {
@@ -559,6 +559,26 @@ function pickMime() {
 function setProgress(p, text) { $('progressBar').style.width = `${Math.round(p * 100)}%`; if (text) $('progressText').textContent = text; }
 function showError(msg) { const e = $('errorBox'); e.textContent = msg; e.hidden = !msg; if (msg) setTimeout(() => { if (e.textContent === msg) e.hidden = true; }, 7000); }
 
+/* ------------------------------ Limite diário de vídeos ------------------------------ */
+let videoTicket = null;
+let usage = null; // { limite, usados, restantes }
+function showUsage() {
+  const box = $('usageInfo'), pill = $('usagePill');
+  if (!usage || !authOn()) { box.hidden = true; pill.hidden = true; return; }
+  const { limite, restantes } = usage;
+  box.hidden = false; pill.hidden = false;
+  pill.textContent = `🎬 Hoje: ${restantes} de ${limite}`;
+  box.className = 'usage' + (restantes <= 0 ? ' out' : '');
+  box.innerHTML = restantes > 0
+    ? `📅 <b>Limite diário: ${limite} vídeos por dia</b> (não é por mês). Hoje você ainda pode gerar <b>${restantes} ${restantes === 1 ? 'vídeo' : 'vídeos'}</b>.<br><small>Todo dia, à meia-noite (horário de Brasília), seu limite volta para ${limite} vídeos.</small>`
+    : `⏳ <b>Você já gerou os ${limite} vídeos de hoje.</b> Amanhã, a partir de 00h (horário de Brasília), você pode gerar <b>mais ${limite} vídeos</b>.<br><small>O limite é diário: renova todo dia. Seus vídeos continuam em 🎞️ Meus vídeos para baixar.</small>`;
+  $('generateBtn').disabled = restantes <= 0 || rendering;
+}
+async function refreshUsage() {
+  if (!authOn()) return;
+  const { data } = await rpc('meu_uso');
+  if (data) { usage = data; showUsage(); }
+}
 async function generate() {
   showError('');
   const prods = validProducts(state);
@@ -568,6 +588,21 @@ async function generate() {
   if (!state.voiceId) return showError('Escolha uma voz.');
   const mime = pickMime();
   if (!mime || !canvas.captureStream) return showError('Seu navegador não grava vídeo. Use o Google Chrome ou Edge atualizado.');
+
+  // Limite diário: reserva 1 vídeo de hoje (o servidor só gera locução com esse ticket)
+  videoTicket = null;
+  if (authOn()) {
+    $('generateBtn').disabled = true;
+    const { data, error } = await rpc('iniciar_video');
+    if (error || !data) { $('generateBtn').disabled = false; return showError('Não foi possível conferir seu limite de vídeos agora. Tente de novo.'); }
+    if (data.uso) { usage = data.uso; showUsage(); }
+    if (!data.ok) {
+      $('generateBtn').disabled = data.erro === 'limite';
+      if (data.erro === 'limite') return showError(`Você já gerou os ${usage?.limite ?? 3} vídeos de hoje. Amanhã, a partir de 00h (horário de Brasília), você pode gerar mais ${usage?.limite ?? 3}.`);
+      return showError('Seu acesso ainda não está liberado para gerar vídeos.');
+    }
+    videoTicket = data.video_id;
+  }
 
   $('generateBtn').disabled = true; $('result').hidden = true; $('progress').hidden = false;
   rendering = true;
@@ -652,9 +687,13 @@ async function generate() {
     console.error(err);
     $('progress').hidden = true;
     showError(err.message || 'Algo deu errado ao gerar o vídeo.');
+    // Falhou logo no começo: o vídeo volta para o limite de hoje
+    if (videoTicket) await rpc('devolver_video', { p_video: videoTicket }).catch(() => {});
   } finally {
     rendering = false; $('generateBtn').disabled = false;
     actx.close().catch(() => {});
+    videoTicket = null;
+    await refreshUsage();
   }
 }
 $('generateBtn').onclick = generate;
@@ -668,7 +707,7 @@ $('addCustom').onclick = () => addProduct({});
   canvas.width = W; canvas.height = H;
   // Login: com Supabase configurado no servidor, nada abre antes de entrar
   const cfg = await loadConfig();
-  if (cfg?.auth) await initAuth(cfg.auth);
+  if (cfg?.auth) { await initAuth(cfg.auth); refreshUsage(); }
   await syncAssets();
   if (!NICHES.some(n => n.id === state.niche)) state.niche = 'mercado';
   if (!PRICE_STYLES.some(p => p.id === state.priceStyle)) state.priceStyle = 'classico';

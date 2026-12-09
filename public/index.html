@@ -17,6 +17,7 @@
     <div class="top-note" id="demoNote" hidden>⚠️ Locução desligada (modo demonstração)</div>
     <div class="user-bar" id="userBar" hidden>
       <button class="btn ghost small" id="myVideosBtn">🎞️ Meus vídeos</button>
+      <span class="usage-pill" id="usagePill" hidden></span>
       <span class="user-email" id="userEmail"></span>
       <button class="btn ghost small" id="logoutBtn">Sair</button>
     </div>
@@ -166,6 +167,7 @@
       <!-- 5. Gerar -->
       <div class="card generate">
         <h2><span class="step">6</span> Gerar vídeo</h2>
+        <div class="usage" id="usageInfo" hidden></div>
         <button class="btn primary big" id="generateBtn">🎬 Gerar vídeo com locução</button>
         <div class="demo-alert" id="demoAlert" hidden>
           <b>A voz ainda não está ligada.</b> O servidor está sem a chave da ElevenLabs, então o vídeo sai com <b>bipes</b> no lugar da narração.

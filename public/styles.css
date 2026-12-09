@@ -203,3 +203,8 @@ body.locked { overflow: hidden; }
 .auth-card #form-pending { display: flex; flex-direction: column; gap: 12px; }
 .pending-txt { font-size: 13.5px; color: #444; line-height: 1.45; margin: 0; }
 .auth-card #form-pending a { text-align: center; font-size: 13px; color: #c4121b; font-weight: 600; }
+.usage { background: #eef7ff; border: 1.5px solid #9cc8f5; color: #123a63; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
+.usage small { color: #3d5f80; }
+.usage.out { background: #fff4e5; border-color: #f3b45b; color: #6b3d00; }
+.usage.out small { color: #7d5320; }
+.usage-pill { background: rgba(0,0,0,.25); padding: 5px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
