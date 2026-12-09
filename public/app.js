@@ -32,7 +32,9 @@ function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch {
       try { // sem espaço: salva sem as fotos dos produtos
-        const lite = { ...state, products: state.products.map(p => ({ ...p, photo: null })) };
+        const strip = list => (list || []).map(p => ({ ...p, photo: null }));
+        const byNiche = Object.fromEntries(Object.entries(state.byNiche || {}).map(([k, v]) => [k, strip(v)]));
+        const lite = { ...state, products: strip(state.products), byNiche };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
       } catch { /* ignora */ }
     }
@@ -170,9 +172,18 @@ function renderNiches() {
     const b = document.createElement('button');
     b.className = 'niche' + (n.id === currentNiche().id ? ' on' : '');
     b.innerHTML = `<span>${n.icon}</span>${n.name}`;
-    b.onclick = () => {
+    b.onclick = async () => {
+      if (n.id === currentNiche().id) return;
+      // Cada ramo guarda a própria lista de produtos: trocar de ramo troca a prévia inteira
+      state.byNiche = state.byNiche || {};
+      state.byNiche[currentNiche().id] = state.products;
       state.niche = n.id; activeCat = n.cats[0]; $('presetSearch').value = '';
-      renderNiches(); renderCats(); renderPresets(); loadDemo().then(changed); changed();
+      state.products = state.byNiche[n.id] || [];
+      delete state.byNiche[n.id];
+      renderNiches(); renderCats(); renderPresets(); renderProducts();
+      previewStart = performance.now(); focusId = null;
+      await Promise.all([loadDemo(), Promise.all(state.products.map(loadProductAsset))]);
+      changed();
     };
     box.appendChild(b);
   }
@@ -329,32 +340,46 @@ function renderVoices() {
     d.className = 'voice' + (state.voiceId === v.id ? ' on' : '');
     d.innerHTML = `<div class="av" style="background:${fem ? '#ffe3ec' : '#e3efff'}">${fem ? '👩' : '👨'}</div>
       <div class="vt"><b>${v.name}</b><span>${v.gender || ''} · ${v.style || ''}</span></div>
-      <button class="play" title="Ouvir">▶</button>`;
+      <button class="play${sampleVoice === v.id && sampleLabel === '…' ? ' loading' : ''}" title="Ouvir">${sampleVoice === v.id ? sampleLabel : '▶'}</button>`;
     d.onclick = () => { state.voiceId = v.id; renderVoices(); save(); };
     const btn = d.querySelector('.play');
     btn.onclick = e => {
       e.stopPropagation();
       state.voiceId = v.id; renderVoices(); save();
-      const b2 = document.querySelectorAll('.voice .play')[voices.indexOf(v)];
       // Amostra fixa de locução de oferta, gerada 1 vez no servidor e guardada (não gasta crédito a cada clique)
-      if (samplePlayer && samplePlayer.dataset.voice === v.id && !samplePlayer.paused) { samplePlayer.pause(); b2.textContent = '▶'; return; }
-      samplePlayer?.pause();
-      document.querySelectorAll('.voice .play').forEach(x => (x.textContent = '▶'));
-      samplePlayer = new Audio(`api/sample?voice=${encodeURIComponent(v.id)}&v=1`);
-      samplePlayer.dataset.voice = v.id;
-      b2.classList.add('loading'); b2.textContent = '…';
-      samplePlayer.oncanplay = () => { b2.classList.remove('loading'); b2.textContent = '❚❚'; };
-      samplePlayer.onended = () => { b2.textContent = '▶'; };
-      samplePlayer.onerror = async () => {
-        b2.classList.remove('loading'); b2.textContent = '▶';
+      if (sampleVoice === v.id) { stopSample(); return; } // mesmo botão: pausa (mesmo se ainda estiver carregando)
+      stopSample();
+      const player = new Audio(`api/sample?voice=${encodeURIComponent(v.id)}&v=1`);
+      samplePlayer = player; sampleVoice = v.id; setSampleBtn('…');
+      player.oncanplay = () => { if (samplePlayer === player) setSampleBtn('❚❚'); };
+      player.onended = () => { if (samplePlayer === player) stopSample(); };
+      player.onerror = async () => {
+        if (samplePlayer !== player) return;
+        stopSample();
         let msg = 'Não foi possível tocar a amostra desta voz.';
-        try { const r = await fetch(samplePlayer.src); msg = (await r.json()).error || msg; } catch { /* */ }
+        try { const r = await fetch(player.src); msg = (await r.json()).error || msg; } catch { /* */ }
         showError(msg);
       };
-      samplePlayer.play().catch(() => {});
+      player.play().catch(() => {});
     };
     box.appendChild(d);
   }
+}
+let sampleVoice = null, sampleLabel = '▶';
+function setSampleBtn(label) {
+  sampleLabel = label;
+  const i = voices.findIndex(x => x.id === sampleVoice);
+  const b = document.querySelectorAll('.voice .play')[i];
+  if (b) { b.textContent = label; b.classList.toggle('loading', label === '…'); }
+}
+function stopSample() {
+  if (samplePlayer) {
+    samplePlayer.oncanplay = samplePlayer.onended = samplePlayer.onerror = null;
+    samplePlayer.pause();
+    samplePlayer.removeAttribute('src'); samplePlayer.load(); // corta o download/stream também
+  }
+  setSampleBtn('▶');
+  samplePlayer = null; sampleVoice = null;
 }
 async function tts(text, voiceId) {
   const r = await fetch('api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voiceId }) });
@@ -373,14 +398,23 @@ function initScript() {
   $('introText').oninput = e => { state.introText = e.target.value; save(); refreshTimeline(); };
   $('outroText').oninput = e => { state.outroText = e.target.value; save(); refreshTimeline(); };
 }
+// Mensagem da IA aparece logo abaixo do botão (o aviso de erro geral fica lá no passo Gerar, fora da vista)
+function aiMsg(msg, err = false) {
+  const h = $('aiHint');
+  if (!h.dataset.def) h.dataset.def = h.innerHTML;
+  if (!msg) { h.innerHTML = aiOn ? h.dataset.def : h.innerHTML; h.classList.remove('err', 'ok'); return; }
+  h.textContent = msg; h.classList.toggle('err', err); h.classList.toggle('ok', !err);
+}
 async function gerarComIA() {
   const prods = validProducts(state);
-  if (!prods.length) return showError('Adicione pelo menos um produto com nome e preço antes de gerar o roteiro.');
+  aiMsg('');
+  if (!prods.length) return aiMsg('Adicione pelo menos um produto com nome e preço (passo 4) antes de gerar o roteiro. Os produtos de exemplo da prévia não entram no roteiro.', true);
   const btn = $('aiBtn');
   btn.disabled = true; btn.textContent = '✨ Escrevendo…';
+  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 45000);
   try {
     const r = await fetch('api/roteiro', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
       body: JSON.stringify({
         store: { name: state.store.name, phone: state.store.phone, address: state.store.address, validity: state.store.validity },
         natal: !!getTheme(state).natal,
@@ -392,16 +426,23 @@ async function gerarComIA() {
         }),
       }),
     });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Falha ao gerar o roteiro.');
+    const raw = await r.text();
+    let j = {}; try { j = JSON.parse(raw); } catch { /* resposta não-JSON (timeout/erro da hospedagem) */ }
+    if (!r.ok) {
+      if (r.status === 404) throw new Error('A função da IA não foi encontrada no servidor (api/roteiro). Publique o site de novo.');
+      if (r.status === 502 || r.status === 504) throw new Error(j.error || 'A IA demorou demais para responder. Tente de novo.');
+      throw new Error(j.error || `Falha ao gerar o roteiro (erro ${r.status}).`);
+    }
+    if (!j.abertura || !Array.isArray(j.produtos)) throw new Error('A IA não devolveu o roteiro. Tente de novo.');
     state.introText = j.abertura; $('introText').value = j.abertura;
     state.outroText = j.encerramento; $('outroText').value = j.encerramento;
     prods.forEach((p, i) => { if (j.produtos[i]) p.customLine = j.produtos[i]; });
     $('scriptLines').dataset.sig = ''; // força redesenhar as falas
     $('scriptBox').open = true;
     save(); refreshTimeline(); updateScript();
-  } catch (err) { showError(err.message); }
-  finally { btn.disabled = false; btn.textContent = '✨ Gerar roteiro com IA'; }
+    aiMsg('✅ Roteiro criado! Confira e ajuste o texto abaixo se quiser.');
+  } catch (err) { aiMsg(err.name === 'AbortError' ? 'A IA demorou demais para responder. Tente de novo.' : err.message, true); }
+  finally { clearTimeout(timer); btn.disabled = false; btn.textContent = '✨ Gerar roteiro com IA'; }
 }
 
 function updateScript() {

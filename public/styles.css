@@ -155,3 +155,5 @@ textarea { resize: vertical; }
 .pstyle canvas { width: 100%; aspect-ratio: 300/190; display: block; border-radius: 10px; }
 .pstyle .nm { font-size: 12px; font-weight: 800; padding: 5px 0 2px; }
 .pstyle.on { border-color: var(--red); }
+#aiHint.err { color: #c4121b; font-weight: 700; }
+#aiHint.ok { color: #0a7d3b; font-weight: 700; }
