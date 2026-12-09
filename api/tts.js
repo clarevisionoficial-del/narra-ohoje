@@ -1,11 +1,14 @@
 // Função serverless (Vercel): POST /api/tts  { text, voiceId }  -> áudio
 import { synthesize } from '../lib/tts.js';
+import { requireUser } from '../lib/auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Use POST.' });
   }
+  const auth = await requireUser(req.headers.authorization);
+  if (!auth.ok) return res.status(auth.status).json(auth.body);
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const out = await synthesize(body);

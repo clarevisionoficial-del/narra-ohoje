@@ -64,10 +64,32 @@ telefone, endereço, validade e os produtos com preço (já por extenso, para a 
 
 1. Em platform.openai.com → **API keys** → **Create new secret key**. Adicione saldo em **Billing** (a API é cobrada à parte do ChatGPT Plus).
 2. No servidor (Netlify: **Site configuration → Environment variables**) crie `OPENAI_API_KEY` com a chave.
-3. Opcional: `OPENAI_MODEL` (padrão `gpt-5-mini`).
+3. Opcional: `OPENAI_MODEL` (padrão `gpt-5.4-mini`).
 4. Publique de novo (**Trigger deploy**).
 
 A chave nunca vai para o navegador: o site chama `/api/roteiro` e o servidor fala com a OpenAI.
+
+## Login e "Meus vídeos" (Supabase)
+
+Com o login ligado, ninguém de fora usa o site nem gasta seus créditos: `/api/tts` e `/api/roteiro` só respondem
+para quem entrou com e-mail e senha. Cada vídeo gerado também fica salvo na conta do cliente, em **🎞️ Meus vídeos**,
+para assistir, baixar de novo ou excluir.
+
+1. Crie uma conta grátis em **supabase.com** → **New project** (região São Paulo).
+2. **SQL Editor → New query**: cole o arquivo `supabase/setup.sql` e clique em **Run** (cria o armazenamento privado dos vídeos).
+3. **Authentication → Sign In / Providers → Email**: desligue **Allow new users to sign up**
+   (assim só entra quem você cadastrar) e desligue **Confirm email**.
+4. **Authentication → URL Configuration**: em **Site URL** coloque o endereço do site (ex.: `https://seusite.netlify.app`).
+   É para onde vai o link de "Esqueci minha senha".
+5. **Project Settings → API**: copie a **Project URL** e a **anon public key**.
+6. Na Netlify (**Site configuration → Environment variables**) crie `SUPABASE_URL` e `SUPABASE_ANON_KEY` e publique de novo.
+
+**Cadastrar um cliente:** Supabase → **Authentication → Users → Add user → Create new user** (e-mail + senha,
+marque *Auto Confirm User*). Para bloquear alguém: abra o usuário → **Ban user**, ou exclua.
+
+Sem `SUPABASE_URL`/`SUPABASE_ANON_KEY` o site abre sem login (bom para testar no computador).
+
+> A anon key é pública por natureza (vai para o navegador). Nunca coloque a **service_role key** no site.
 
 ## Logo
 
@@ -101,5 +123,8 @@ Para regravar as amostras (ex.: mudou o texto), troque `SAMPLE_VERSION` em `lib/
 ## Custos
 
 Cada vídeo usa cerca de 60–80 caracteres de locução por produto (≈ 1.000 caracteres para 12 produtos).
-O `server.js` limita 60 falas por minuto por IP. Na Vercel, considere adicionar login/plano antes de abrir ao público,
-para ninguém gastar seus créditos da ElevenLabs.
+O `server.js` limita 60 falas por minuto por IP. Em produção, ligue o login (seção acima) para ninguém de fora
+gastar seus créditos da ElevenLabs e da OpenAI.
+
+Armazenamento dos vídeos: um vídeo de 30 s fica com ~15–20 MB. O plano grátis do Supabase tem 1 GB
+(≈ 50–60 vídeos no total); o plano Pro tem 100 GB.

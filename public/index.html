@@ -15,7 +15,47 @@
   <header class="top">
     <div class="brand"><span class="brand-ico">🎬</span> Ofertas<span>em Vídeo</span></div>
     <div class="top-note" id="demoNote" hidden>⚠️ Locução desligada (modo demonstração)</div>
+    <div class="user-bar" id="userBar" hidden>
+      <button class="btn ghost small" id="myVideosBtn">🎞️ Meus vídeos</button>
+      <span class="user-email" id="userEmail"></span>
+      <button class="btn ghost small" id="logoutBtn">Sair</button>
+    </div>
   </header>
+
+  <!-- Login -->
+  <div class="auth-gate" id="authGate" hidden>
+    <div class="auth-card">
+      <div class="brand"><span class="brand-ico">🎬</span> Ofertas<span>em Vídeo</span></div>
+      <form id="form-login" hidden>
+        <h2>Entrar</h2>
+        <label>E-mail<input type="email" id="authEmail" autocomplete="username" required /></label>
+        <label>Senha<input type="password" id="authPass" autocomplete="current-password" required /></label>
+        <button class="btn primary big" type="submit">Entrar</button>
+        <a href="#" id="forgotLink">Esqueci minha senha</a>
+      </form>
+      <form id="form-forgot" hidden>
+        <h2>Recuperar senha</h2>
+        <label>E-mail<input type="email" id="forgotEmail" autocomplete="username" required /></label>
+        <button class="btn primary big" type="submit">Enviar link</button>
+        <a href="#" id="backLogin">Voltar para o login</a>
+      </form>
+      <form id="form-newpass" hidden>
+        <h2>Criar nova senha</h2>
+        <label>Nova senha<input type="password" id="newPass" autocomplete="new-password" minlength="6" required /></label>
+        <label>Repita a senha<input type="password" id="newPass2" autocomplete="new-password" minlength="6" required /></label>
+        <button class="btn primary big" type="submit">Salvar nova senha</button>
+      </form>
+      <p class="auth-msg" id="authMsg" hidden></p>
+    </div>
+  </div>
+
+  <!-- Meus vídeos -->
+  <div class="modal" id="videosModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head"><h2>🎞️ Meus vídeos</h2><button class="btn ghost small" id="videosClose">Fechar ✕</button></div>
+      <div id="videosList"></div>
+    </div>
+  </div>
 
   <main class="layout">
     <section class="editor">
@@ -121,6 +161,7 @@
           <video id="resultVideo" controls playsinline></video>
           <a class="btn primary big" id="downloadBtn" download>⬇️ Baixar vídeo</a>
           <button class="btn ghost" id="newBtn">Fazer outro</button>
+          <p class="cloud-msg" id="cloudMsg" hidden></p>
         </div>
         <p class="error" id="errorBox" hidden></p>
       </div>

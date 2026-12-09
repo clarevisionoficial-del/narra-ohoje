@@ -1,8 +1,11 @@
 // Função da Netlify: POST /api/tts  { text, voiceId }  -> áudio
 import { synthesize } from '../../lib/tts.js';
+import { requireUser } from '../../lib/auth.js';
 
 export default async (req) => {
   if (req.method !== 'POST') return Response.json({ error: 'Use POST.' }, { status: 405, headers: { Allow: 'POST' } });
+  const auth = await requireUser(req.headers.get('authorization'));
+  if (!auth.ok) return Response.json(auth.body, { status: auth.status });
   try {
     const out = await synthesize(await req.json().catch(() => ({})));
     if (out.status !== 200) return Response.json(out.body, { status: out.status });

@@ -1,4 +1,5 @@
 import { PRESET_PRODUCTS, THEMES, UNITS, NICHES, PRICE_STYLES } from './data.js';
+import { initAuth, authHeaders, saveVideo, authOn } from './auth.js';
 import { W, H, buildTimeline, drawFrame, drawPriceTag, parsePrice, priceWords, getTheme, productLine, introLine, outroLine, validProducts } from './render.js';
 
 const $ = id => document.getElementById(id);
@@ -316,10 +317,15 @@ function updateCounts() {
 
 /* ------------------------------ Vozes ------------------------------ */
 let samplePlayer = null;
+let serverCfg = null;
+async function loadConfig() {
+  try { serverCfg = await (await fetch('api/voices')).json(); } catch { serverCfg = null; }
+  return serverCfg;
+}
 async function initVoices() {
   try {
-    const r = await fetch('api/voices');
-    const j = await r.json();
+    const j = serverCfg || await loadConfig();
+    if (!j) throw new Error('sem config');
     voices = j.voices || [];
     demoMode = !!j.demo;
     aiOn = !!j.ai;
@@ -382,7 +388,7 @@ function stopSample() {
   samplePlayer = null; sampleVoice = null;
 }
 async function tts(text, voiceId) {
-  const r = await fetch('api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voiceId }) });
+  const r = await fetch('api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify({ text, voiceId }) });
   if (!r.ok) {
     let msg = 'Falha ao gerar a voz.';
     try { msg = (await r.json()).error || msg; } catch { /* */ }
@@ -414,7 +420,7 @@ async function gerarComIA() {
   const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 45000);
   try {
     const r = await fetch('api/roteiro', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, signal: ctrl.signal,
       body: JSON.stringify({
         store: { name: state.store.name, phone: state.store.phone, address: state.store.address, validity: state.store.validity },
         natal: !!getTheme(state).natal,
@@ -552,7 +558,7 @@ async function generate() {
     const dest = actx.createMediaStreamDestination();
     const vstream = canvas.captureStream(30);
     const stream = new MediaStream([...vstream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 160_000 });
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000, audioBitsPerSecond: 160_000 });
     const chunks = [];
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
     const stopped = new Promise(r => (rec.onstop = r));
@@ -588,6 +594,15 @@ async function generate() {
     $('downloadBtn').download = `video-ofertas-${slug || 'mercado'}.${ext}`;
     $('progress').hidden = true; $('result').hidden = false;
     $('result').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Guarda uma cópia em "Meus vídeos" (só com login ligado)
+    const cm = $('cloudMsg'); cm.hidden = true;
+    if (authOn()) {
+      cm.hidden = false; cm.className = 'cloud-msg'; cm.textContent = '☁️ Salvando em "Meus vídeos"…';
+      const title = [state.store.name, prods.map(p => p.name).slice(0, 2).join(' e ')].filter(Boolean).join(' - ');
+      saveVideo(blob, { title, ext })
+        .then(() => { cm.className = 'cloud-msg ok'; cm.textContent = '✅ Salvo em "Meus vídeos". Você pode baixar de novo quando quiser.'; })
+        .catch(e => { cm.className = 'cloud-msg err'; cm.textContent = e.message; });
+    }
   } catch (err) {
     console.error(err);
     $('progress').hidden = true;
@@ -606,6 +621,9 @@ $('presetSearch').addEventListener('input', () => { renderCats(); renderPresets(
 $('addCustom').onclick = () => addProduct({});
 (async function init() {
   canvas.width = W; canvas.height = H;
+  // Login: com Supabase configurado no servidor, nada abre antes de entrar
+  const cfg = await loadConfig();
+  if (cfg?.auth) await initAuth(cfg.auth);
   await syncAssets();
   if (!NICHES.some(n => n.id === state.niche)) state.niche = 'mercado';
   if (!PRICE_STYLES.some(p => p.id === state.priceStyle)) state.priceStyle = 'classico';

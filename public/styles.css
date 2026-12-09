@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --red: #d7262f; --red-d: #a3141c; --green: #138a48; --gold: #ffcf3f;
   --bg: #f6f1ea; --card: #fff; --ink: #1d1b19; --muted: #77706a; --line: #e8e0d6;
@@ -157,3 +158,41 @@ textarea { resize: vertical; }
 .pstyle.on { border-color: var(--red); }
 #aiHint.err { color: #c4121b; font-weight: 700; }
 #aiHint.ok { color: #0a7d3b; font-weight: 700; }
+
+/* ------------------------------ Login ------------------------------ */
+body.locked { overflow: hidden; }
+.user-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.user-email { font-size: 13px; font-weight: 600; opacity: .9; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .btn.ghost { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.35); }
+.auth-gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(circle at 30% 20%, #e3141b, #7a0710); }
+.auth-card { width: 100%; max-width: 380px; background: #fff; border-radius: 18px; padding: 28px; box-shadow: 0 20px 60px rgba(0,0,0,.35); color: #1d1d1d; }
+.auth-card .brand { justify-content: center; margin-bottom: 14px; color: #c4121b; }
+.auth-card .brand span { color: #e0a800; }
+.auth-card h2 { font-size: 20px; margin: 6px 0 14px; text-align: center; }
+.auth-card form { display: flex; flex-direction: column; gap: 12px; }
+.auth-card label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; }
+.auth-card input { padding: 12px; border: 1.5px solid #ddd; border-radius: 10px; font: inherit; font-size: 15px; }
+.auth-card input:focus { outline: none; border-color: #e3141b; }
+.auth-card a { text-align: center; font-size: 13px; color: #c4121b; font-weight: 600; }
+.auth-msg { margin-top: 12px; font-size: 14px; font-weight: 600; text-align: center; }
+.auth-msg.err { color: #c4121b; } .auth-msg.ok { color: #0a7d3b; }
+
+/* ------------------------------ Meus vídeos ------------------------------ */
+.modal { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55); display: grid; place-items: center; padding: 16px; }
+.modal-card { width: 100%; max-width: 680px; max-height: 88vh; overflow: auto; background: #fff; border-radius: 16px; padding: 20px; color: #1d1d1d; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.modal-head h2 { margin: 0; font-size: 20px; }
+.modal-head .btn.ghost { color: #1d1d1d; background: #f2f2f2; border-color: #ddd; }
+.vrow { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+.vthumb { width: 90px; aspect-ratio: 9/16; background: #222; border-radius: 8px; overflow: hidden; display: grid; place-items: center; }
+.vthumb video { width: 100%; height: 100%; object-fit: cover; }
+.vplay { background: none; border: 0; color: #fff; font-size: 28px; cursor: pointer; width: 100%; height: 100%; }
+.vinfo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.vinfo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vinfo span { font-size: 13px; color: #777; }
+.vact { display: flex; gap: 6px; }
+.muted { color: #777; text-align: center; padding: 20px 0; }
+.cloud-msg { font-size: 14px; font-weight: 600; text-align: center; margin: 6px 0 0; }
+.cloud-msg.err { color: #c4121b; } .cloud-msg.ok { color: #0a7d3b; }
+@media (max-width: 560px) { .vrow { grid-template-columns: 70px 1fr; } .vthumb { width: 70px; } .vact { grid-column: 1 / -1; } }

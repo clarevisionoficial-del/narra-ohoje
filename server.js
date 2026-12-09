@@ -1,5 +1,6 @@
 // Servidor Node simples (sem dependências) para rodar no seu computador ou em qualquer
 // hospedagem Node (Render, Railway, VPS...). Uso:  ELEVENLABS_API_KEY=xxx node server.js
+import { requireUser, publicAuth } from './lib/auth.js';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -35,10 +36,11 @@ function sendJson(res, status, obj) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/voices') return sendJson(res, 200, { voices: getVoices(), demo: isDemo(), ai: aiEnabled() });
+    if (url.pathname === '/api/voices') return sendJson(res, 200, { voices: getVoices(), demo: isDemo(), ai: aiEnabled(), auth: publicAuth() });
 
     if (url.pathname === '/api/roteiro') {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
+      { const auth = await requireUser(req.headers.authorization); if (!auth.ok) return sendJson(res, auth.status, auth.body); }
       if (limited(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Muitas requisições. Aguarde um minuto.' });
       let raw = '';
       for await (const chunk of req) { raw += chunk; if (raw.length > 20_000) break; }
@@ -55,6 +57,7 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/tts') {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
+      { const auth = await requireUser(req.headers.authorization); if (!auth.ok) return sendJson(res, auth.status, auth.body); }
       if (limited(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Muitas requisições. Aguarde um minuto.' });
       let raw = '';
       for await (const chunk of req) { raw += chunk; if (raw.length > 10_000) break; }
