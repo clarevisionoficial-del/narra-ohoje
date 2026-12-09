@@ -11,10 +11,10 @@ drop policy if exists "videos: salvar os proprios" on storage.objects;
 drop policy if exists "videos: apagar os proprios" on storage.objects;
 
 create policy "videos: ver os proprios" on storage.objects for select to authenticated
-  using (bucket_id = 'videos' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'videos' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
 create policy "videos: salvar os proprios" on storage.objects for insert to authenticated
-  with check (bucket_id = 'videos' and (storage.foldername(name))[1] = auth.uid()::text);
+  with check (bucket_id = 'videos' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
 create policy "videos: apagar os proprios" on storage.objects for delete to authenticated
-  using (bucket_id = 'videos' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'videos' and (storage.foldername(name))[1] = (select auth.uid())::text);
