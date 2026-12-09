@@ -274,13 +274,13 @@ function renderProducts() {
       <div class="prod-main">
         <div class="prod-row">
           <input class="in-name" placeholder="Nome do produto" maxlength="40">
-          <div class="price-in"><span>R$</span><input class="in-price" inputmode="decimal" placeholder="0,00" maxlength="9"></div>
+          <div class="price-in"><span>R$</span><input class="in-price" inputmode="decimal" placeholder="0,00" maxlength="10"></div>
         </div>
         <div class="prod-row2">
           <select class="in-unit">${unitOpts}</select>
           <label class="promo-toggle"><input type="checkbox" class="in-promo" ${p.promo ? 'checked' : ''}> Em promoção</label>
         </div>
-        <div class="old-price price-in" ${p.promo ? '' : 'hidden'}><span>De</span><input class="in-old" inputmode="decimal" placeholder="Preço antigo (ex.: 15,99)" maxlength="9" style="padding-left:40px"></div>
+        <div class="old-price price-in" ${p.promo ? '' : 'hidden'}><span>De</span><input class="in-old" inputmode="decimal" placeholder="Preço antigo (ex.: 15,99)" maxlength="10" style="padding-left:40px"></div>
       </div>
       <div class="prod-actions">
         <button class="icon-btn up" title="Subir">▲</button>
@@ -395,14 +395,47 @@ function stopSample() {
   setSampleBtn('▶');
   samplePlayer = null; sampleVoice = null;
 }
+// Uma fala: tempo-limite de 30 s e até 3 tentativas (rede instável, servidor ocupado, limite da ElevenLabs)
 async function tts(text, voiceId) {
-  const r = await fetch('api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify({ text, voiceId }) });
-  if (!r.ok) {
-    let msg = 'Falha ao gerar a voz.';
-    try { msg = (await r.json()).error || msg; } catch { /* */ }
-    throw new Error(msg);
+  let lastErr;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 30000);
+    try {
+      const r = await fetch('api/tts', {
+        method: 'POST', signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+        body: JSON.stringify({ text, voiceId }),
+      });
+      if (r.ok) {
+        const blob = await r.blob();
+        if (blob.size > 200) return blob;
+        throw Object.assign(new Error('A locução voltou vazia.'), { retry: true });
+      }
+      let msg = `Falha ao gerar a voz (erro ${r.status}).`;
+      try { msg = (await r.json()).error || msg; } catch { /* resposta não-JSON */ }
+      // 4xx = problema que não se resolve tentando de novo (login, acesso, voz inválida, texto)
+      if (r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429) throw new Error(msg);
+      throw Object.assign(new Error(msg), { retry: true });
+    } catch (e) {
+      lastErr = e.name === 'AbortError' ? new Error('O servidor de voz demorou demais para responder.') : e;
+      if (!(e.retry || e.name === 'AbortError' || e instanceof TypeError) || attempt === 3) break;
+      await new Promise(res => setTimeout(res, 1500 * attempt));
+    } finally { clearTimeout(timer); }
   }
-  return r.blob();
+  throw lastErr;
+}
+// decodeAudioData que funciona no Safari antigo (callback) e nunca fica preso
+function decodeAudio(actx, buf) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('Não foi possível ler o áudio da locução.')), 20000);
+    const ok = b => { clearTimeout(t); resolve(b); };
+    const fail = e => { clearTimeout(t); reject(new Error('Não foi possível ler o áudio da locução.' + (e?.message ? ` (${e.message})` : ''))); };
+    try {
+      const p = actx.decodeAudioData(buf, ok, fail);
+      if (p && p.then) p.then(ok, fail);
+    } catch (e) { fail(e); }
+  });
 }
 
 /* ------------------------------ Roteiro ------------------------------ */
@@ -546,15 +579,19 @@ async function generate() {
     let done = 0;
     setProgress(0.02, 'Gravando a locução…');
     const queue = draft.segs.map((s, i) => i);
+    let failed = null;
     const worker = async () => {
-      while (queue.length) {
+      while (queue.length && !failed) {
         const i = queue.shift();
-        const blob = await tts(draft.segs[i].text, state.voiceId);
-        buffers[i] = await actx.decodeAudioData(await blob.arrayBuffer());
+        try {
+          const blob = await tts(draft.segs[i].text, state.voiceId);
+          buffers[i] = await decodeAudio(actx, await blob.arrayBuffer());
+        } catch (e) { failed = failed || e; return; }
         done++; setProgress(0.02 + 0.38 * (done / draft.segs.length), `Gravando a locução… (${done}/${draft.segs.length})`);
       }
     };
-    await Promise.all([worker(), worker(), worker()]);
+    await Promise.all([worker(), worker()]);
+    if (failed) throw failed;
 
     // 2) Linha do tempo com as durações reais
     const tl = buildTimeline(state, buffers.map(b => b.duration));

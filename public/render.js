@@ -10,8 +10,17 @@ export function parsePrice(v) {
   if (v === null || v === undefined) return NaN;
   const s = String(v).replace(/[^\d,.]/g, '');
   if (!s) return NaN;
-  // "1.299,90" -> 1299.90 ; "12,99" -> 12.99 ; "12.99" -> 12.99
-  const norm = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
+  // "1.299,90" -> 1299.90 ; "12,99" -> 12.99 ; "12.99" -> 12.99 ; "1.000" -> 1000 ; "15.000" -> 15000 ; "1.5" -> 1.5
+  let norm;
+  if (s.includes(',')) {
+    const i = s.lastIndexOf(',');
+    norm = s.slice(0, i).replace(/[.,]/g, '') + '.' + s.slice(i + 1).replace(/[.,]/g, '');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    norm = s.replace(/\./g, ''); // ponto de milhar: 1.000 / 1.299 / 12.000
+  } else {
+    const i = s.lastIndexOf('.');
+    norm = i < 0 ? s : s.slice(0, i).replace(/\./g, '') + '.' + s.slice(i + 1);
+  }
   const n = Number(norm);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 }
