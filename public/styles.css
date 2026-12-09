@@ -131,3 +131,17 @@ textarea { resize: vertical; }
   .themes { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .theme .sw { height: 92px; font-size: 24px; }
 }
+
+.logo-adjust { margin-top: 12px; padding: 12px; background: #faf6f0; border-radius: 12px; }
+.range { margin-top: 0; display: block; }
+.range span { float: right; color: var(--ink); }
+.range input { padding: 0; margin-top: 8px; accent-color: var(--red); border: none; }
+.nudge { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.nudge .link { padding: 0 0 0 8px; }
+.hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.phone canvas.dragging { cursor: grabbing; }
+.phone canvas { cursor: grab; touch-action: none; }
+.ai-row { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.btn.ai { background: linear-gradient(90deg, #6d28d9, #db2777); color: #fff; box-shadow: 0 3px 0 #4c1d95; }
+.btn.ai:disabled { opacity: .6; cursor: wait; }
+.ai-row select { width: auto; margin: 0; padding: 9px 10px; }

@@ -56,6 +56,22 @@ ELEVENLABS_API_KEY=sua_chave node server.js
 
 Também roda em Render, Railway ou qualquer VPS com `npm start`.
 
+## Roteiro com IA (ChatGPT / OpenAI)
+
+O botão **✨ Gerar roteiro com IA** escreve abertura, uma fala por produto e encerramento usando o nome da loja,
+telefone, endereço, validade e os produtos com preço (já por extenso, para a voz falar certo). O lojista pode editar depois.
+
+1. Em platform.openai.com → **API keys** → **Create new secret key**. Adicione saldo em **Billing** (a API é cobrada à parte do ChatGPT Plus).
+2. No servidor (Netlify: **Site configuration → Environment variables**) crie `OPENAI_API_KEY` com a chave.
+3. Opcional: `OPENAI_MODEL` (padrão `gpt-5-mini`).
+4. Publique de novo (**Trigger deploy**).
+
+A chave nunca vai para o navegador: o site chama `/api/roteiro` e o servidor fala com a OpenAI.
+
+## Logo
+
+O lojista ajusta o **tamanho** (40% a 250%), move com as setas ou **arrasta a logo direto na prévia**. Vale para todas as cenas.
+
 ## Vozes
 
 São 8 locutores brasileiros da **Voice Library** da ElevenLabs: 6 masculinos (Will — varejo/supermercado, Rômulo — radialista,

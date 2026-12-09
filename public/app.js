@@ -1,5 +1,5 @@
 import { PRESET_PRODUCTS, THEMES, UNITS } from './data.js';
-import { W, H, buildTimeline, drawFrame, parsePrice, productLine, introLine, outroLine, validProducts } from './render.js';
+import { W, H, buildTimeline, drawFrame, parsePrice, priceWords, getTheme, productLine, introLine, outroLine, validProducts } from './render.js';
 
 const $ = id => document.getElementById(id);
 const MAX_PRODUCTS = 15;
@@ -16,6 +16,7 @@ let state = load();
 const assets = { logo: null, bg: null, photos: new Map() };
 let voices = [];
 let demoMode = false;
+let aiOn = false;
 
 function load() {
   try {
@@ -93,6 +94,35 @@ function initStore() {
     showLogo(); changed(); e.target.value = '';
   });
   $('removeLogo').addEventListener('click', () => { state.store.logo = null; assets.logo = null; showLogo(); changed(); });
+  // Tamanho e posição da logo
+  const syncLogoUi = () => {
+    const pct = Math.round((Number(state.store.logoScale) || 1) * 100);
+    $('logoScale').value = pct; $('logoScaleVal').textContent = pct + '%';
+  };
+  $('logoScale').addEventListener('input', e => { state.store.logoScale = e.target.value / 100; syncLogoUi(); changed(); });
+  document.querySelectorAll('.nudge .icon-btn').forEach(b => b.addEventListener('click', () => {
+    state.store.logoX = (Number(state.store.logoX) || 0) + Number(b.dataset.dx);
+    state.store.logoY = (Number(state.store.logoY) || 0) + Number(b.dataset.dy);
+    changed();
+  }));
+  $('logoReset').addEventListener('click', () => { state.store.logoX = 0; state.store.logoY = 0; state.store.logoScale = 1; syncLogoUi(); changed(); });
+  syncLogoUi();
+  // Arrastar a logo direto na prévia
+  const cv = $('previewCanvas');
+  let drag = null;
+  cv.addEventListener('pointerdown', e => {
+    if (rendering) return;
+    const r = cv.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, k: W / r.width, ox: Number(state.store.logoX) || 0, oy: Number(state.store.logoY) || 0 };
+    cv.setPointerCapture(e.pointerId); cv.classList.add('dragging');
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    state.store.logoX = Math.round(drag.ox + (e.clientX - drag.x) * drag.k);
+    state.store.logoY = Math.round(drag.oy + (e.clientY - drag.y) * drag.k);
+  });
+  const endDrag = () => { if (drag) { drag = null; cv.classList.remove('dragging'); changed(); } };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
   showLogo();
 }
 function showLogo() {
@@ -229,11 +259,13 @@ async function initVoices() {
     const j = await r.json();
     voices = j.voices || [];
     demoMode = !!j.demo;
+    aiOn = !!j.ai;
   } catch {
     showError('Não foi possível carregar as vozes. Verifique se o servidor está rodando.');
   }
   $('demoNote').hidden = !demoMode;
   $('demoAlert').hidden = !demoMode;
+  if (!aiOn) $('aiHint').innerHTML = '⚠️ A IA ainda não está ligada no servidor (falta a chave <code>OPENAI_API_KEY</code>).';
   if (!state.voiceId || !voices.some(v => v.id === state.voiceId)) state.voiceId = voices[0]?.id || null;
   renderVoices();
 }
@@ -289,6 +321,37 @@ function initScript() {
   $('introText').oninput = e => { state.introText = e.target.value; save(); refreshTimeline(); };
   $('outroText').oninput = e => { state.outroText = e.target.value; save(); refreshTimeline(); };
 }
+async function gerarComIA() {
+  const prods = validProducts(state);
+  if (!prods.length) return showError('Adicione pelo menos um produto com nome e preço antes de gerar o roteiro.');
+  const btn = $('aiBtn');
+  btn.disabled = true; btn.textContent = '✨ Escrevendo…';
+  try {
+    const r = await fetch('api/roteiro', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        store: { name: state.store.name, phone: state.store.phone, address: state.store.address, validity: state.store.validity },
+        natal: !!getTheme(state).natal,
+        tom: $('aiTom').value,
+        products: prods.map(p => {
+          const price = parsePrice(p.price), old = parsePrice(p.oldPrice);
+          const promo = p.promo && old > price;
+          return { name: p.name, unitSpoken: UNITS[p.unit]?.spoken || '', priceSpoken: priceWords(price), oldPriceSpoken: promo ? priceWords(old) : '', promo };
+        }),
+      }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Falha ao gerar o roteiro.');
+    state.introText = j.abertura; $('introText').value = j.abertura;
+    state.outroText = j.encerramento; $('outroText').value = j.encerramento;
+    prods.forEach((p, i) => { if (j.produtos[i]) p.customLine = j.produtos[i]; });
+    $('scriptLines').dataset.sig = ''; // força redesenhar as falas
+    $('scriptBox').open = true;
+    save(); refreshTimeline(); updateScript();
+  } catch (err) { showError(err.message); }
+  finally { btn.disabled = false; btn.textContent = '✨ Gerar roteiro com IA'; }
+}
+
 function updateScript() {
   $('introText').placeholder = introLine({ ...state, introText: '' });
   $('outroText').placeholder = outroLine({ ...state, outroText: '' });
@@ -438,6 +501,7 @@ async function generate() {
   }
 }
 $('generateBtn').onclick = generate;
+$('aiBtn').onclick = gerarComIA;
 $('newBtn').onclick = () => { $('result').hidden = true; window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
 /* ------------------------------ Início ------------------------------ */

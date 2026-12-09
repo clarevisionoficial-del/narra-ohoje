@@ -36,6 +36,19 @@
         </div>
         <label>Endereço (opcional)<input id="storeAddress" placeholder="Rua das Flores, 123 — Centro" maxlength="60" /></label>
         <label>Validade (opcional)<input id="storeValidity" placeholder="Ofertas válidas até 24/12" maxlength="50" /></label>
+        <div class="logo-adjust">
+          <label class="range">Tamanho da logo <span id="logoScaleVal">100%</span>
+            <input type="range" id="logoScale" min="40" max="250" step="5" value="100" />
+          </label>
+          <div class="nudge">
+            <button class="icon-btn" data-dx="0" data-dy="-20" title="Subir">▲</button>
+            <button class="icon-btn" data-dx="-20" data-dy="0" title="Esquerda">◀</button>
+            <button class="icon-btn" data-dx="20" data-dy="0" title="Direita">▶</button>
+            <button class="icon-btn" data-dx="0" data-dy="20" title="Descer">▼</button>
+            <button class="link" id="logoReset">Centralizar</button>
+          </div>
+          <p class="hint">Dica: você também pode <b>arrastar a logo</b> direto na prévia ao lado.</p>
+        </div>
         <button class="link" id="removeLogo" hidden>Remover logo</button>
       </div>
 
@@ -63,8 +76,19 @@
       <div class="card">
         <h2><span class="step">4</span> Voz do locutor</h2>
         <div class="voices" id="voices"></div>
-        <details class="script">
-          <summary>Ver / editar o roteiro da locução</summary>
+        <details class="script" id="scriptBox">
+          <summary>Roteiro da locução (editar ou gerar com IA ✨)</summary>
+          <div class="ai-row">
+            <button class="btn ai" id="aiBtn">✨ Gerar roteiro com IA</button>
+            <select id="aiTom" title="Tom da locução">
+              <option value="">Tom automático</option>
+              <option value="animado">Animado</option>
+              <option value="urgente">Urgência</option>
+              <option value="natal">Natal</option>
+              <option value="classico">Rádio clássico</option>
+            </select>
+          </div>
+          <p class="hint" id="aiHint">A IA usa o nome da loja, telefone, endereço, validade e os produtos com preço. Depois é só ajustar o texto se quiser.</p>
           <label>Abertura<textarea id="introText" rows="2"></textarea></label>
           <div id="scriptLines" class="script-lines"></div>
           <label>Encerramento<textarea id="outroText" rows="2"></textarea></label>

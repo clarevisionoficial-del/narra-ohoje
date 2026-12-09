@@ -304,6 +304,10 @@ function drawSnow(ctx, t) {
 }
 
 function drawLogo(ctx, assets, cx, cy, maxW, maxH, store) {
+  // Ajustes do lojista: tamanho e posição (valem para todas as cenas)
+  const k = Number(store.logoScale) || 1;
+  maxW *= k; maxH *= k;
+  cx += Number(store.logoX) || 0; cy += Number(store.logoY) || 0;
   if (assets.logo) {
     const img = assets.logo;
     const s = Math.min(maxW / img.width, maxH / img.height);

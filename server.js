@@ -6,6 +6,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { synthesize, getVoices, isDemo } from './lib/tts.js';
 import { getSample, LONG_CACHE } from './lib/sample.js';
+import { gerarRoteiro, aiEnabled } from './lib/roteiro.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 process.env.SAMPLE_CACHE_DIR ||= join(fileURLToPath(new URL('.', import.meta.url)), 'cache', 'amostras');
@@ -34,7 +35,16 @@ function sendJson(res, status, obj) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/voices') return sendJson(res, 200, { voices: getVoices(), demo: isDemo() });
+    if (url.pathname === '/api/voices') return sendJson(res, 200, { voices: getVoices(), demo: isDemo(), ai: aiEnabled() });
+
+    if (url.pathname === '/api/roteiro') {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
+      if (limited(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Muitas requisições. Aguarde um minuto.' });
+      let raw = '';
+      for await (const chunk of req) { raw += chunk; if (raw.length > 20_000) break; }
+      const out = await gerarRoteiro(JSON.parse(raw || '{}'));
+      return sendJson(res, out.status, out.body);
+    }
 
     if (url.pathname === '/api/sample') {
       const out = await getSample(url.searchParams.get('voice') || '');
