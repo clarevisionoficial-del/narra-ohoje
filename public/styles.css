@@ -122,4 +122,6 @@ textarea { resize: vertical; }
   .prod { grid-template-columns: 52px 1fr; }
   .thumb { width: 52px; height: 52px; font-size: 30px; }
   .prod-actions { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; }
+  .themes { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .theme .sw { height: 92px; font-size: 24px; }
 }
