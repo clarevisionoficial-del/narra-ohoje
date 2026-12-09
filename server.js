@@ -5,8 +5,10 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { synthesize, getVoices, isDemo } from './lib/tts.js';
+import { getSample, LONG_CACHE } from './lib/sample.js';
 
 const PORT = Number(process.env.PORT) || 3000;
+process.env.SAMPLE_CACHE_DIR ||= join(fileURLToPath(new URL('.', import.meta.url)), 'cache', 'amostras');
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), 'public');
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -33,6 +35,13 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/api/voices') return sendJson(res, 200, { voices: getVoices(), demo: isDemo() });
+
+    if (url.pathname === '/api/sample') {
+      const out = await getSample(url.searchParams.get('voice') || '');
+      if (out.status !== 200) return sendJson(res, out.status, out.body);
+      res.writeHead(200, { 'Content-Type': out.contentType, 'Cache-Control': out.demo ? 'no-store' : LONG_CACHE });
+      return res.end(out.body);
+    }
 
     if (url.pathname === '/api/tts') {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });

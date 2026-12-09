@@ -56,14 +56,30 @@ ELEVENLABS_API_KEY=sua_chave node server.js
 
 Também roda em Render, Railway ou qualquer VPS com `npm start`.
 
-## Trocar as vozes
+## Vozes
 
-As 8 vozes padrão são vozes prontas da ElevenLabs que falam português pelo modelo `eleven_multilingual_v2`.
-Para usar vozes com sotaque brasileiro da Voice Library, adicione-as à sua conta ElevenLabs e defina:
+São 8 locutores brasileiros da **Voice Library** da ElevenLabs: 6 masculinos (Will — varejo/supermercado, Rômulo — radialista,
+Nassif — vendas, Gabriel — comercial, Daniel — FM, Samuel — grave) e 2 femininos (Marianne e Betina).
+
+Se aparecer o erro "Esta voz não está na conta", abra a voz na Voice Library da ElevenLabs e clique em **Add to My Voices**
+(usa 8 dos espaços de voz da conta).
+
+Para trocar as vozes sem mexer no código, defina:
 
 ```
 VOICES_JSON=[{"id":"ID_DA_VOZ","name":"Ana","gender":"Feminina","style":"Animada"}, ...]
 ```
+
+### Prévia das vozes (▶) sem gastar crédito
+
+O botão ▶ toca uma locução de oferta fixa ("Atenção, clientes! Chegou o Natal de ofertas!..."). Ela é gerada **uma única vez
+por voz** (na primeira vez que alguém clica) e fica guardada:
+- Netlify: no **Netlify Blobs** + cache da CDN (dependência `@netlify/blobs`, instalada automaticamente no deploy)
+- Servidor Node: na pasta `cache/amostras`
+- Vercel: no cache da CDN
+
+Depois disso, ninguém gasta crédito da ElevenLabs para escutar a prévia — só quando gera o vídeo.
+Para regravar as amostras (ex.: mudou o texto), troque `SAMPLE_VERSION` em `lib/sample.js` e `v=1` em `public/app.js`.
 
 ## Custos
 

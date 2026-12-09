@@ -222,7 +222,6 @@ function updateCounts() {
 }
 
 /* ------------------------------ Vozes ------------------------------ */
-const sampleCache = new Map();
 let samplePlayer = null;
 async function initVoices() {
   try {
@@ -249,22 +248,26 @@ function renderVoices() {
       <button class="play" title="Ouvir">▶</button>`;
     d.onclick = () => { state.voiceId = v.id; renderVoices(); save(); };
     const btn = d.querySelector('.play');
-    btn.onclick = async e => {
+    btn.onclick = e => {
       e.stopPropagation();
       state.voiceId = v.id; renderVoices(); save();
       const b2 = document.querySelectorAll('.voice .play')[voices.indexOf(v)];
-      try {
-        b2.classList.add('loading');
-        let url = sampleCache.get(v.id);
-        if (!url) {
-          const loja = state.store.name?.trim() || 'seu mercado';
-          const blob = await tts(`Olá! Eu sou a voz ${v.name}, e vou anunciar as ofertas do ${loja}!`, v.id);
-          url = URL.createObjectURL(blob); sampleCache.set(v.id, url);
-        }
-        samplePlayer?.pause();
-        samplePlayer = new Audio(url); samplePlayer.play();
-      } catch (err) { showError(err.message); }
-      finally { b2.classList.remove('loading'); }
+      // Amostra fixa de locução de oferta, gerada 1 vez no servidor e guardada (não gasta crédito a cada clique)
+      if (samplePlayer && samplePlayer.dataset.voice === v.id && !samplePlayer.paused) { samplePlayer.pause(); b2.textContent = '▶'; return; }
+      samplePlayer?.pause();
+      document.querySelectorAll('.voice .play').forEach(x => (x.textContent = '▶'));
+      samplePlayer = new Audio(`api/sample?voice=${encodeURIComponent(v.id)}&v=1`);
+      samplePlayer.dataset.voice = v.id;
+      b2.classList.add('loading'); b2.textContent = '…';
+      samplePlayer.oncanplay = () => { b2.classList.remove('loading'); b2.textContent = '❚❚'; };
+      samplePlayer.onended = () => { b2.textContent = '▶'; };
+      samplePlayer.onerror = async () => {
+        b2.classList.remove('loading'); b2.textContent = '▶';
+        let msg = 'Não foi possível tocar a amostra desta voz.';
+        try { const r = await fetch(samplePlayer.src); msg = (await r.json()).error || msg; } catch { /* */ }
+        showError(msg);
+      };
+      samplePlayer.play().catch(() => {});
     };
     box.appendChild(d);
   }
