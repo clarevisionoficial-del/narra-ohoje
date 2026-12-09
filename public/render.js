@@ -203,7 +203,22 @@ function drawImageCover(ctx, img, x, y, w, h) {
 }
 
 function drawBackground(ctx, theme, t, assets) {
-  if (theme.type === 'image' && assets.bg) {
+  if (theme.type === 'photo' && assets.themeBg) {
+    // leve zoom lento (efeito Ken Burns) + camada para o texto ficar legível
+    const z = 1.04 + 0.03 * Math.sin(t * 0.25);
+    drawImageCover(ctx, assets.themeBg, (W - W * z) / 2, (H - H * z) / 2, W * z, H * z);
+    const sh = theme.shade ?? 0.4, base = theme.light ? '255,255,255' : '0,0,0';
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, `rgba(${base},${Math.min(0.85, sh + 0.3)})`);
+    g.addColorStop(0.3, `rgba(${base},${sh})`);
+    g.addColorStop(0.7, `rgba(${base},${sh})`);
+    g.addColorStop(1, `rgba(${base},${Math.min(0.9, sh + 0.35)})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else if (theme.type === 'photo') {
+    const g = ctx.createRadialGradient(W / 2, H * 0.4, 100, W / 2, H * 0.4, 1300);
+    g.addColorStop(0, theme.c1); g.addColorStop(1, theme.c2);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else if (theme.type === 'image' && assets.bg) {
     drawImageCover(ctx, assets.bg, 0, 0, W, H);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
   } else if (theme.type === 'candy') {
@@ -410,7 +425,7 @@ function drawProduct(ctx, seg, lt, state, theme, assets, count) {
   const ap = easeBack(lt / 0.55);
   const cx = W / 2, cy = 770;
   const photo = assets.photos.get(p.id);
-  const cutout = photo && !p.photo;
+  const cutout = photo && (!p.photo || p.photoCut);
   const bob = Math.sin(lt * 2.4) * 10;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(ap, ap); ctx.rotate((1 - clamp(lt / 0.55)) * -0.15);
   if (cutout) {
@@ -446,6 +461,12 @@ function drawProduct(ctx, seg, lt, state, theme, assets, count) {
     }
   }
   ctx.restore();
+  if (p.photoCredit && photo) { // crédito exigido pela licença das fotos abertas (CC BY-SA)
+    ctx.save(); ctx.globalAlpha = 0.75 * clamp(lt / 0.5); ctx.fillStyle = theme.text || '#fff';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `600 22px ${FONT}`;
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 6;
+    ctx.fillText(`Foto: ${p.photoCredit} (CC BY-SA)`, cx, cy + 405); ctx.restore();
+  }
 
   const price = parsePrice(p.price), old = parsePrice(p.oldPrice);
   const isPromo = p.promo && Number.isFinite(old) && old > price;

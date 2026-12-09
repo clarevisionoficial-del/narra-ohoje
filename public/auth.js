@@ -234,3 +234,47 @@ async function openMyVideos() {
     list.appendChild(row);
   }
 }
+
+/* ------------------------------ Minhas fotos de produto ------------------------------ */
+// Fotos reais que o lojista envia ficam guardadas na conta dele (bucket privado "fotos", uma por produto),
+// e voltam automaticamente quando ele escolher o mesmo produto de novo, em qualquer aparelho.
+const FOTOS = 'fotos';
+export const photoKey = name => slugify(name) || 'produto';
+let photoIndex = null; // Set com as chaves salvas
+
+export async function listMyPhotos() {
+  if (!sb || !session) return new Set();
+  if (photoIndex) return photoIndex;
+  const { data, error } = await sb.storage.from(FOTOS).list(session.user.id, { limit: 1000 });
+  photoIndex = new Set(error ? [] : (data || []).filter(f => /\.png$/i.test(f.name)).map(f => f.name.replace(/\.png$/i, '')));
+  return photoIndex;
+}
+
+export async function saveMyPhoto(name, blob) {
+  if (!sb || !session) return false;
+  const key = photoKey(name);
+  const { error } = await sb.storage.from(FOTOS).upload(`${session.user.id}/${key}.png`, blob, { contentType: 'image/png', upsert: true });
+  if (error) { console.warn('Foto não salva na conta:', error.message); return false; }
+  (await listMyPhotos()).add(key);
+  return true;
+}
+
+/** Devolve a foto salva (data URL) para o nome do produto, ou null. */
+export async function loadMyPhoto(name) {
+  if (!sb || !session) return null;
+  const key = photoKey(name);
+  if (!(await listMyPhotos()).has(key)) return null;
+  const { data } = await sb.storage.from(FOTOS).createSignedUrl(`${session.user.id}/${key}.png`, 600);
+  if (!data) return null;
+  try {
+    const blob = await (await fetch(data.signedUrl)).blob();
+    return await new Promise((ok, err) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = err; r.readAsDataURL(blob); });
+  } catch { return null; }
+}
+
+export async function deleteMyPhoto(name) {
+  if (!sb || !session) return;
+  const key = photoKey(name);
+  await sb.storage.from(FOTOS).remove([`${session.user.id}/${key}.png`]);
+  (await listMyPhotos()).delete(key);
+}

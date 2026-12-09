@@ -118,6 +118,20 @@ Sem `SUPABASE_URL`/`SUPABASE_ANON_KEY` o site abre sem login (bom para testar no
 
 > A anon key é pública por natureza (vai para o navegador). Nunca coloque a **service_role key** no site.
 
+## Fotos reais das marcas
+
+- **Catálogo:** 225 produtos prontos, com o nome da marca (ex.: "Coca-Cola 2L", "Arroz Tio João 5kg", "Papel Higiênico Neve 12 rolos"). A imagem padrão de cada um é uma ilustração genérica, sem logotipo.
+- **🔎 Foto da marca:** busca a foto da embalagem real nas bases abertas Open Food Facts, Open Beauty Facts e Open Products Facts. O fundo é recortado automaticamente.
+  - Ao adicionar um produto do catálogo, o site tenta achar sozinho a foto da marca certa. Só usa a foto se a marca bater com o nome.
+  - Essas fotos têm licença CC BY-SA. Por isso o vídeo mostra o crédito pequeno "Foto: Open Food Facts (CC BY-SA)" abaixo do produto.
+  - A cobertura é boa para alimentos, bebidas, higiene e limpeza. É fraca para eletro, móveis e moda.
+  - O navegador busca direto nas bases. Se falhar, usa a rota `/api/fotomarca` (busca e proxy de imagem, só para os domínios dessas bases).
+- **📷 Sua foto:** o lojista envia a foto do produto (ex.: tirada na loja). O fundo é recortado e a foto fica salva na conta dele (bucket privado `fotos` no Supabase). Da próxima vez que ele adicionar o mesmo produto, a foto volta sozinha.
+
+## Fundos com foto
+
+`public/fundos/` tem 12 cenários 1080x1920 (Natal, corredor de mercado, feira, açougue, farmácia, tecnologia, casa, moda, Black Friday e 2 abstratos). Os temas `type: 'photo'` em `public/data.js` usam essas imagens com uma camada escura (`shade`) para o texto ficar legível. A lista mostra 8 temas e um botão "Ver mais fundos".
+
 ## Logo
 
 O lojista ajusta o **tamanho** (40% a 250%), move com as setas ou **arrasta a logo direto na prévia**. Vale para todas as cenas.

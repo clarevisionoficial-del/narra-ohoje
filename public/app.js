@@ -1,5 +1,7 @@
 import { PRESET_PRODUCTS, THEMES, UNITS, NICHES, PRICE_STYLES } from './data.js';
-import { initAuth, authHeaders, saveVideo, authOn, rpc } from './auth.js';
+import { initAuth, authHeaders, saveVideo, authOn, rpc, saveMyPhoto, loadMyPhoto, deleteMyPhoto } from './auth.js';
+import { removeBackground } from './recorte.js';
+import { searchBrandPhotos, loadBrandImage, autoBrandPhoto } from './fotomarca.js';
 import { W, H, buildTimeline, drawFrame, drawPriceTag, parsePrice, priceWords, getTheme, productLine, introLine, outroLine, validProducts } from './render.js';
 
 const $ = id => document.getElementById(id);
@@ -14,7 +16,7 @@ const defaultState = () => ({
   products: [], voiceId: null, introText: '', outroText: '',
 });
 let state = load();
-const assets = { logo: null, bg: null, photos: new Map() };
+const assets = { logo: null, bg: null, themeBg: null, photos: new Map() };
 let voices = [];
 let demoMode = false;
 let aiOn = false;
@@ -30,10 +32,10 @@ let saveTimer;
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state, (k, v) => (k === 'photoOrig' ? undefined : v))); }
     catch {
       try { // sem espaço: salva sem as fotos dos produtos
-        const strip = list => (list || []).map(p => ({ ...p, photo: null }));
+        const strip = list => (list || []).map(p => ({ ...p, photo: null, photoOrig: undefined, photoCredit: null }));
         const byNiche = Object.fromEntries(Object.entries(state.byNiche || {}).map(([k, v]) => [k, strip(v)]));
         const lite = { ...state, products: strip(state.products), byNiche };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
@@ -74,6 +76,7 @@ async function loadProductAsset(p) {
 async function syncAssets() {
   assets.logo = state.store.logo ? await loadImage(state.store.logo).catch(() => null) : null;
   assets.bg = state.customBg ? await loadImage(state.customBg).catch(() => null) : null;
+  await syncThemeBg();
   // Vídeos salvos na versão antiga (com ícones): associa a foto do produto pronto pelo nome
   for (const p of state.products) {
     if (!p.img && !p.photo) { const m = PRESET_PRODUCTS.find(x => x.name === p.name); if (m) p.img = m.img; }
@@ -96,7 +99,15 @@ function initStore() {
     assets.logo = await loadImage(state.store.logo);
     showLogo(); changed(); e.target.value = '';
   });
-  $('removeLogo').addEventListener('click', () => { state.store.logo = null; assets.logo = null; showLogo(); changed(); });
+  $('removeLogo').addEventListener('click', e => {
+    e.preventDefault();
+    if (!confirm('Excluir a logo?')) return;
+    state.store.logo = null; assets.logo = null;
+    state.store.logoX = 0; state.store.logoY = 0; state.store.logoScale = 1; syncLogoUi();
+    $('logoInput').value = ''; // permite escolher o mesmo arquivo de novo
+    showLogo(); changed();
+  });
+  $('changeLogo').addEventListener('click', e => { e.preventDefault(); $('logoInput').value = ''; $('logoInput').click(); });
   // Tamanho e posição da logo
   const syncLogoUi = () => {
     const pct = Math.round((Number(state.store.logoScale) || 1) * 100);
@@ -130,17 +141,33 @@ function initStore() {
 }
 function showLogo() {
   const has = !!state.store.logo;
-  $('logoImg').hidden = !has; $('logoHint').hidden = has; $('removeLogo').hidden = !has;
+  $('logoImg').hidden = !has; $('logoHint').hidden = has;
+  $('logoActions').hidden = !has; $('logoAdjust').hidden = !has;
   if (has) $('logoImg').src = state.store.logo;
 }
 
 /* ------------------------------ Temas ------------------------------ */
+let themeBgSrc = null;
+async function syncThemeBg() {
+  const t = THEMES.find(x => x.id === state.themeId);
+  const src = t?.img || null;
+  if (src === themeBgSrc) return;
+  themeBgSrc = src;
+  const img = src ? await loadImage(src).catch(() => null) : null;
+  if (themeBgSrc === src) { assets.themeBg = img; changed(); }
+}
+const THEMES_FIRST = 8;
+let themesAll = false;
 function renderThemes() {
   const box = $('themes'); box.innerHTML = '';
-  for (const t of THEMES) {
+  syncThemeBg();
+  const selIdx = THEMES.findIndex(t => t.id === state.themeId);
+  const list = themesAll ? THEMES : THEMES.filter((t, i) => i < THEMES_FIRST || i === selIdx);
+  for (const t of list) {
     const b = document.createElement('button');
     b.className = 'theme' + (state.themeId === t.id ? ' on' : '');
-    const bg = t.type === 'candy'
+    const bg = t.img ? `url(${t.img}) center/cover`
+      : t.type === 'candy'
       ? `repeating-linear-gradient(45deg, ${t.c1} 0 14px, #fff 14px 28px)`
       : t.type === 'rays' ? `repeating-conic-gradient(${t.c1} 0 10deg, ${t.c2} 10deg 20deg)`
       : `radial-gradient(circle at 50% 40%, ${t.c1}, ${t.c2})`;
@@ -163,6 +190,13 @@ function renderThemes() {
   up.appendChild(inp);
   up.addEventListener('click', e => { if (state.customBg && state.themeId !== 'custom' && e.target !== inp) { e.preventDefault(); state.themeId = 'custom'; renderThemes(); changed(); } });
   box.appendChild(up);
+  if (THEMES.length > THEMES_FIRST) {
+    const more = document.createElement('button');
+    more.type = 'button'; more.className = 'btn small ghost-dark themes-more';
+    more.textContent = themesAll ? 'Ver menos fundos ▴' : `Ver mais fundos (${THEMES.length - THEMES_FIRST}) ▾`;
+    more.onclick = () => { themesAll = !themesAll; renderThemes(); };
+    box.appendChild(more);
+  }
 }
 
 /* ------------------------------ Tipo de loja ------------------------------ */
@@ -245,21 +279,45 @@ function renderPresets() {
   const list = q ? PRESET_PRODUCTS.filter(p => nicheCats.includes(p.cat) && norm(p.name).includes(q)) : PRESET_PRODUCTS.filter(p => p.cat === activeCat);
   const box = $('presets'); box.innerHTML = '';
   const names = new Set(state.products.map(p => p.name));
-  for (const p of list) {
+  const key = `${currentNiche().id}|${activeCat}|${q}`;
+  if (key !== presetKey) { presetKey = key; presetShown = PRESETS_FIRST; }
+  for (const p of list.slice(0, presetShown)) {
     const b = document.createElement('button');
     b.className = 'preset' + (names.has(p.name) ? ' added' : '');
     b.innerHTML = `<img src="${p.img}" alt="" loading="lazy"><span>${p.name}</span>`;
-    b.onclick = () => addProduct({ name: p.name, img: p.img, unit: p.unit });
+    b.onclick = () => addProduct({ id: p.id, name: p.name, img: p.img, unit: p.unit });
     box.appendChild(b);
   }
   if (!list.length) box.innerHTML = `<p class="empty" style="margin:4px 0">Nada encontrado. Use “+ Produto novo”.</p>`;
+  // "Ver mais": mostra poucos de cada vez para a página não ficar enorme
+  const more = $('presetsMore');
+  const rest = list.length - presetShown;
+  more.hidden = rest <= 0;
+  more.textContent = `Ver mais produtos (${rest}) ▾`;
+  $('presetsLess').hidden = presetShown <= PRESETS_FIRST || list.length <= PRESETS_FIRST;
 }
+const PRESETS_FIRST = 12, PRESETS_STEP = 24;
+let presetShown = PRESETS_FIRST, presetKey = '';
+document.getElementById('presetsMore').onclick = () => { presetShown += PRESETS_STEP; renderPresets(); };
+document.getElementById('presetsLess').onclick = () => {
+  presetShown = PRESETS_FIRST; renderPresets();
+  document.getElementById('presets').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+};
 function addProduct(base) {
   if (state.products.length >= MAX_PRODUCTS) return showError(`Máximo de ${MAX_PRODUCTS} produtos por vídeo.`);
   const p = { id: uid(), name: base.name || '', img: base.img || null, emoji: '🛒', unit: base.unit || 'un', price: '', oldPrice: '', promo: false, photo: null, customLine: '' };
   state.products.push(p);
   loadProductAsset(p).then(refreshTimeline);
   renderProducts(); renderPresets(); changed();
+  if (p.name) (async () => {
+    // 1º: foto que o próprio lojista já usou antes para este produto
+    const d = await loadMyPhoto(p.name).catch(() => null);
+    if (d && !p.photo && state.products.includes(p)) { p.photo = d; p.photoCut = true; await loadProductAsset(p); renderProducts(); changed(); return; }
+    // 2º: foto real da embalagem da marca, quando a base aberta tem o produto certo
+    if (!base.id || p.photo) return;
+    const it = await autoBrandPhoto(p.name).catch(() => null);
+    if (it && !p.photo && state.products.includes(p)) await applyBrandPhoto(p, it, { silent: true });
+  })();
   const row = document.querySelector(`[data-id="${p.id}"]`);
   row?.querySelector(base.name ? '.in-price' : '.in-name')?.focus();
   row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -270,7 +328,7 @@ function renderProducts() {
     const li = document.createElement('li'); li.className = 'prod'; li.dataset.id = p.id;
     const unitOpts = Object.entries(UNITS).map(([k, u]) => `<option value="${k}" ${p.unit === k ? 'selected' : ''}>por ${u.label}</option>`).join('');
     li.innerHTML = `
-      <label class="thumb${p.photo || !p.img ? '' : ' cut'}" title="Trocar por foto sua do produto">${p.photo || p.img ? `<img src="${p.photo || p.img}" alt="">` : p.emoji}<small>${p.photo || p.img ? 'trocar' : '+ foto'}</small><input type="file" accept="image/*" hidden></label>
+      <label class="thumb${p.photo || !p.img ? '' : ' cut'}${p.photo ? ' real' : ''}" title="Usar foto real do produto">${p.photo || p.img ? `<img src="${p.photo || p.img}" alt="">` : p.emoji}<small>${p.photoCredit ? 'foto da marca' : p.photo ? 'sua foto' : '📷 trocar'}</small><input type="file" accept="image/*" hidden></label>
       <div class="prod-main">
         <div class="prod-row">
           <input class="in-name" placeholder="Nome do produto" maxlength="40">
@@ -279,6 +337,12 @@ function renderProducts() {
         <div class="prod-row2">
           <select class="in-unit">${unitOpts}</select>
           <label class="promo-toggle"><input type="checkbox" class="in-promo" ${p.promo ? 'checked' : ''}> Em promoção</label>
+        </div>
+        <div class="photo-row">
+          <button class="btn small photo-btn in-brand" type="button">🔎 Foto da marca</button>
+          <label class="btn small photo-btn">📷 ${p.photo ? 'Trocar foto' : 'Sua foto'}<input type="file" accept="image/*" class="in-photo" hidden></label>
+          ${p.photoOrig ? `<button class="btn small ghost-dark in-cut" type="button">${p.photoCut ? '↩️ Manter o fundo' : '✂️ Tirar o fundo'}</button>` : ''}
+          ${p.photo ? '<button class="link in-unphoto" type="button">Voltar à foto padrão</button>' : ''}
         </div>
         <div class="old-price price-in" ${p.promo ? '' : 'hidden'}><span>De</span><input class="in-old" inputmode="decimal" placeholder="Preço antigo (ex.: 15,99)" maxlength="10" style="padding-left:40px"></div>
       </div>
@@ -294,11 +358,15 @@ function renderProducts() {
     q('.in-old').oninput = e => { p.oldPrice = e.target.value; changed(); };
     q('.in-unit').onchange = e => { p.unit = e.target.value; changed(); };
     q('.in-promo').onchange = e => { p.promo = e.target.checked; q('.old-price').hidden = !p.promo; if (p.promo) q('.in-old').focus(); changed(); };
-    q('.thumb input').onchange = async e => {
-      const f = e.target.files[0]; if (!f) return;
-      p.photo = await fileToDataURL(f, 900, true);
-      assets.photos.set(p.id, await loadImage(p.photo));
-      renderProducts(); changed();
+    const pick = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await usePhoto(p, f); };
+    q('.thumb input').onchange = pick;
+    q('.in-photo').onchange = pick;
+    if (q('.in-cut')) q('.in-cut').onclick = () => togglePhotoCut(p);
+    q('.in-brand').onclick = () => openBrandSearch(p);
+    if (q('.in-unphoto')) q('.in-unphoto').onclick = async () => {
+      p.photo = null; p.photoOrig = undefined; p.photoCut = false; p.photoCredit = null;
+      assets.photos.delete(p.id); await loadProductAsset(p); renderProducts(); changed();
+      if (p.name) deleteMyPhoto(p.name).catch(() => {});
     };
     q('.up').onclick = () => { if (i > 0) { [state.products[i - 1], state.products[i]] = [state.products[i], state.products[i - 1]]; renderProducts(); changed(); } };
     q('.down').onclick = () => { if (i < state.products.length - 1) { [state.products[i + 1], state.products[i]] = [state.products[i], state.products[i + 1]]; renderProducts(); changed(); } };
@@ -309,6 +377,111 @@ function renderProducts() {
   });
   updateCounts();
 }
+/* Foto real do produto: recorta o fundo sozinho e guarda na conta do lojista */
+const dataUrlToBlob = async d => (await fetch(d)).blob();
+async function usePhoto(p, file) {
+  if (!/^image\//.test(file.type || 'image/')) return showError('Escolha um arquivo de imagem (foto).');
+  const row = document.querySelector(`[data-id="${p.id}"]`);
+  row?.classList.add('busy');
+  try {
+    const orig = await fileToDataURL(file, 1200, false);
+    const img = await loadImage(orig);
+    const r = removeBackground(img, 900);
+    p.photoOrig = orig; p.photoCredit = null;
+    p.photoCut = r.ok;
+    p.photo = r.ok ? r.canvas.toDataURL('image/png') : await fileToDataURL(file, 900, false);
+    assets.photos.set(p.id, await loadImage(p.photo));
+    renderProducts(); changed();
+    if (!r.ok) showError('Não deu para tirar o fundo dessa foto sozinho (o fundo é muito parecido com o produto). A foto foi usada inteira. Dica: fotografe o produto em cima de uma mesa ou parede lisa.');
+    await rememberPhoto(p);
+  } catch (e) {
+    showError('Não foi possível usar essa foto. Tente outra imagem.');
+  } finally { document.querySelector(`[data-id="${p.id}"]`)?.classList.remove('busy'); }
+}
+async function togglePhotoCut(p) {
+  if (!p.photoOrig) return;
+  const img = await loadImage(p.photoOrig);
+  if (p.photoCut) { p.photo = p.photoOrig; p.photoCut = false; }
+  else {
+    const r = removeBackground(img, 900);
+    if (!r.ok) return showError('Não deu para tirar o fundo dessa foto sozinho. Tente uma foto com fundo liso.');
+    p.photo = r.canvas.toDataURL('image/png'); p.photoCut = true;
+  }
+  assets.photos.set(p.id, await loadImage(p.photo));
+  renderProducts(); changed();
+  rememberPhoto(p);
+}
+async function rememberPhoto(p) {
+  if (!p.name || !p.photo || p.photoCredit || !authOn()) return; // fotos da base aberta não precisam ser guardadas
+  const img = await loadImage(p.photo);
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  c.getContext('2d').drawImage(img, 0, 0);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  if (blob && blob.size < 3e6) saveMyPhoto(p.name, blob).catch(() => {});
+}
+
+/* Foto real da embalagem da marca (bases abertas Open Food Facts e afins) */
+async function applyBrandPhoto(p, it, { silent } = {}) {
+  try {
+    const img = await loadBrandImage(it.img);
+    const c = document.createElement('canvas');
+    const sc = Math.min(1, 1200 / Math.max(img.width, img.height));
+    c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const orig = c.toDataURL('image/jpeg', 0.9);
+    const r = removeBackground(c, 900);
+    p.photoOrig = orig; p.photoCut = r.ok; p.photoCredit = it.source || 'Open Food Facts';
+    p.photo = r.ok ? r.canvas.toDataURL('image/png') : orig;
+    assets.photos.set(p.id, await loadImage(p.photo));
+    renderProducts(); changed();
+    return true;
+  } catch (e) {
+    if (!silent) showError('Não foi possível carregar essa foto. Escolha outra.');
+    return false;
+  }
+}
+let brandTarget = null;
+function openBrandSearch(p) {
+  brandTarget = p;
+  const m = $('brandModal'); m.hidden = false;
+  $('brandQuery').value = p.name || '';
+  $('brandFor').textContent = p.name ? `para "${p.name}"` : '';
+  runBrandSearch();
+  setTimeout(() => $('brandQuery').focus(), 50);
+}
+async function runBrandSearch() {
+  const q = $('brandQuery').value.trim(), box = $('brandResults');
+  if (q.length < 2) { box.innerHTML = '<p class="muted">Digite a marca e o produto. Ex.: Coca-Cola 2L, Arroz Tio João, Papel Higiênico Neve.</p>'; return; }
+  box.innerHTML = '<p class="muted">Procurando fotos reais…</p>';
+  try {
+    const items = await searchBrandPhotos(q);
+    if ($('brandQuery').value.trim() !== q) return;
+    if (!items.length) { box.innerHTML = '<p class="muted">Nenhuma foto encontrada para essa busca. Tente escrever só a marca e o tipo (ex.: "Neve papel higiênico") ou use "📷 Sua foto".</p>'; return; }
+    box.innerHTML = '';
+    for (const it of items) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'brand-item';
+      b.innerHTML = '<img loading="lazy" alt=""><b></b><small></small>';
+      b.querySelector('img').src = it.thumb;
+      b.querySelector('b').textContent = [it.brand, it.name].filter(Boolean).join(' · ') || 'Produto';
+      b.querySelector('small').textContent = it.qty || '';
+      b.onclick = async () => {
+        if (!brandTarget) return;
+        b.classList.add('busy'); b.disabled = true;
+        const ok = await applyBrandPhoto(brandTarget, it);
+        b.classList.remove('busy'); b.disabled = false;
+        if (ok) $('brandModal').hidden = true;
+      };
+      box.appendChild(b);
+    }
+  } catch (e) { box.innerHTML = ''; const pe = document.createElement('p'); pe.className = 'auth-msg err'; pe.textContent = e.message; box.appendChild(pe); }
+}
+function setupBrandModal() {
+  let t;
+  $('brandQuery').addEventListener('input', () => { clearTimeout(t); t = setTimeout(runBrandSearch, 450); });
+  $('brandClose').onclick = () => { $('brandModal').hidden = true; };
+  $('brandModal').onclick = e => { if (e.target === $('brandModal')) $('brandModal').hidden = true; };
+}
+
 function updateCounts() {
   const n = state.products.length;
   $('prodCount').textContent = n ? `(${n}/${MAX_PRODUCTS})` : '';
@@ -714,7 +887,7 @@ $('addCustom').onclick = () => addProduct({});
   activeCat = currentNiche().cats[0];
   await document.fonts.ready;
   await loadDemo();
-  initStore(); renderNiches(); renderThemes(); renderPriceStyles(); renderCats(); renderPresets(); renderProducts(); initScript(); updateScript();
+  initStore(); setupBrandModal(); renderNiches(); renderThemes(); renderPriceStyles(); renderCats(); renderPresets(); renderProducts(); initScript(); updateScript();
   refreshTimeline();
   requestAnimationFrame(loop);
   initVoices();

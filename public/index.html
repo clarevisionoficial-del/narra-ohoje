@@ -77,6 +77,16 @@
     </div>
   </div>
 
+  <!-- Foto real da marca -->
+  <div class="modal" id="brandModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head"><h2>🔎 Foto real da marca <small id="brandFor" class="muted"></small></h2><button class="btn ghost small" id="brandClose">Fechar ✕</button></div>
+      <input type="search" id="brandQuery" class="brand-q" placeholder="Ex.: Coca-Cola 2L, Arroz Tio João, Papel Higiênico Neve" autocomplete="off" />
+      <div id="brandResults" class="brand-grid"></div>
+      <p class="muted brand-note">Fotos de embalagens reais da base aberta Open Food Facts / Open Beauty Facts / Open Products Facts (licença CC BY-SA). O vídeo mostra o crédito da foto. Não achou? Use "📷 Sua foto".</p>
+    </div>
+  </div>
+
   <main class="layout">
     <section class="editor">
 
@@ -86,11 +96,17 @@
         <label class="lbl-top">Tipo de loja</label>
         <div class="niches" id="niches"></div>
         <div class="logo-row">
-          <label class="logo-drop" id="logoDrop">
-            <img id="logoImg" alt="" hidden />
-            <span id="logoHint">+ Logo da empresa</span>
-            <input type="file" id="logoInput" accept="image/*" hidden />
-          </label>
+          <div class="logo-box">
+            <label class="logo-drop" id="logoDrop">
+              <img id="logoImg" alt="" hidden />
+              <span id="logoHint">+ Logo da empresa</span>
+              <input type="file" id="logoInput" accept="image/*" hidden />
+            </label>
+            <div class="logo-actions" id="logoActions" hidden>
+              <button class="btn small ghost-dark" type="button" id="changeLogo">🔄 Trocar</button>
+              <button class="btn small danger" type="button" id="removeLogo">🗑️ Excluir</button>
+            </div>
+          </div>
           <div class="fields">
             <label>Nome do mercado<input id="storeName" placeholder="Ex.: Supermercado Bom Preço" maxlength="40" /></label>
             <label>WhatsApp / telefone<input id="storePhone" placeholder="(31) 99999-9999" maxlength="25" /></label>
@@ -98,7 +114,7 @@
         </div>
         <label>Endereço (opcional)<input id="storeAddress" placeholder="Rua das Flores, 123 — Centro" maxlength="60" /></label>
         <label>Validade (opcional)<input id="storeValidity" placeholder="Ofertas válidas até 24/12" maxlength="50" /></label>
-        <div class="logo-adjust">
+        <div class="logo-adjust" id="logoAdjust" hidden>
           <label class="range">Tamanho da logo <span id="logoScaleVal">100%</span>
             <input type="range" id="logoScale" min="40" max="250" step="5" value="100" />
           </label>
@@ -111,7 +127,6 @@
           </div>
           <p class="hint">Dica: você também pode <b>arrastar a logo</b> direto na prévia ao lado.</p>
         </div>
-        <button class="link" id="removeLogo" hidden>Remover logo</button>
       </div>
 
       <!-- 2. Tema -->
@@ -137,6 +152,7 @@
         </div>
         <div class="cats" id="cats"></div>
         <div class="presets" id="presets"></div>
+        <div class="more-row"><button class="btn small more" type="button" id="presetsMore" hidden></button><button class="link" type="button" id="presetsLess" hidden>Mostrar menos ▴</button></div>
         <ul class="products" id="products"></ul>
         <p class="empty" id="emptyProducts">Toque nos produtos acima para adicionar, depois é só colocar o preço.</p>
       </div>

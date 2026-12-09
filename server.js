@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { synthesize, getVoices, isDemo } from './lib/tts.js';
 import { getSample, LONG_CACHE } from './lib/sample.js';
 import { gerarRoteiro, aiEnabled } from './lib/roteiro.js';
+import { searchBrandPhotos, proxyImage } from './lib/fotomarca.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 process.env.SAMPLE_CACHE_DIR ||= join(fileURLToPath(new URL('.', import.meta.url)), 'cache', 'amostras');
@@ -53,6 +54,17 @@ const server = http.createServer(async (req, res) => {
       if (out.status !== 200) return sendJson(res, out.status, out.body);
       res.writeHead(200, { 'Content-Type': out.contentType, 'Cache-Control': out.demo ? 'no-store' : LONG_CACHE });
       return res.end(out.body);
+    }
+
+    if (url.pathname === '/api/fotomarca') {
+      if (url.searchParams.get('img')) {
+        const out = await proxyImage(url.searchParams.get('img'));
+        if (out.status !== 200) return sendJson(res, out.status, out.body);
+        res.writeHead(200, { 'Content-Type': out.contentType, 'Cache-Control': 'public, max-age=31536000' });
+        return res.end(out.body);
+      }
+      const out = await searchBrandPhotos(url.searchParams.get('q'));
+      return sendJson(res, out.status, out.body);
     }
 
     if (url.pathname === '/api/tts') {
