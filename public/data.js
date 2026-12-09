@@ -29,7 +29,7 @@ export const PRESET_PRODUCTS = [
   { id: 'biscoito', cat: 'Mercearia', name: "Biscoito Recheado Bauducco", unit: 'un', img: 'produtos/biscoito.webp' },
   // Bebidas
   { id: 'cerveja', cat: 'Bebidas', name: "Cerveja Skol Lata 350ml", unit: 'un', img: 'produtos/cerveja.webp' },
-  { id: 'refrigerante', cat: 'Bebidas', name: "Coca-Cola 2L", unit: 'un', img: 'produtos/refrigerante.webp' },
+  { id: 'refrigerante', cat: 'Bebidas', name: "Coca-Cola 2L", unit: 'un', img: 'produtos/coca-cola-2l.webp' },
   { id: 'agua', cat: 'Bebidas', name: "Água Mineral Crystal 1,5L", unit: 'un', img: 'produtos/agua.webp' },
   { id: 'suco', cat: 'Bebidas', name: "Suco Del Valle Laranja 1L", unit: 'un', img: 'produtos/suco.webp' },
   // Açougue
