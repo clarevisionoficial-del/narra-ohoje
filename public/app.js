@@ -340,12 +340,20 @@ async function initVoices() {
 }
 function renderVoices() {
   const box = $('voices'); box.innerHTML = '';
+  const hasTop = voices.some(v => v.top);
+  let lastTop = null;
   for (const v of voices) {
+    if (hasTop && !!v.top !== lastTop) {
+      lastTop = !!v.top;
+      const h = document.createElement('div'); h.className = 'voices-head';
+      h.textContent = v.top ? '⭐ Mais usadas no Brasil' : 'Outras vozes';
+      box.appendChild(h);
+    }
     const fem = /fem/i.test(v.gender || '');
     const d = document.createElement('div');
     d.className = 'voice' + (state.voiceId === v.id ? ' on' : '');
     d.innerHTML = `<div class="av" style="background:${fem ? '#ffe3ec' : '#e3efff'}">${fem ? '👩' : '👨'}</div>
-      <div class="vt"><b>${v.name}</b><span>${v.gender || ''} · ${v.style || ''}</span></div>
+      <div class="vt"><b>${v.name}${v.top ? ' <i class="hot">TOP</i>' : ''}</b><span>${v.gender || ''} · ${v.style || ''}</span></div>
       <button class="play${sampleVoice === v.id && sampleLabel === '…' ? ' loading' : ''}" title="Ouvir">${sampleVoice === v.id ? sampleLabel : '▶'}</button>`;
     d.onclick = () => { state.voiceId = v.id; renderVoices(); save(); };
     const btn = d.querySelector('.play');

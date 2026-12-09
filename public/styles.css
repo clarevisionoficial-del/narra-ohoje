@@ -196,3 +196,5 @@ body.locked { overflow: hidden; }
 .cloud-msg { font-size: 14px; font-weight: 600; text-align: center; margin: 6px 0 0; }
 .cloud-msg.err { color: #c4121b; } .cloud-msg.ok { color: #0a7d3b; }
 @media (max-width: 560px) { .vrow { grid-template-columns: 70px 1fr; } .vthumb { width: 70px; } .vact { grid-column: 1 / -1; } }
+.voices-head { grid-column: 1 / -1; font-weight: 800; font-size: 14px; margin: 6px 0 -2px; color: var(--ink); }
+.voice .hot { font-style: normal; font-size: 10px; background: #ffd400; color: #111; border-radius: 6px; padding: 1px 5px; margin-left: 4px; vertical-align: 2px; }

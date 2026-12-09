@@ -97,16 +97,17 @@ O lojista ajusta o **tamanho** (40% a 250%), move com as setas ou **arrasta a lo
 
 ## Vozes
 
-São 8 locutores brasileiros da **Voice Library** da ElevenLabs: 6 masculinos (Will — varejo/supermercado, Rômulo — radialista,
-Nassif — vendas, Gabriel — comercial, Daniel — FM, Samuel — grave) e 2 femininos (Marianne e Betina).
+Primeiro aparecem as **⭐ Mais usadas no Brasil**: as 12 vozes brasileiras com mais uso na Voice Library da ElevenLabs
+(Marcio, Manoel, Locutor Propaganda, Marcio Grave, Lucas, Lendário, Borges, Paulo, Raquel, Roberta, Keren e Ana Alice).
+Depois, as outras 8 (Will, Rômulo, Nassif, Gabriel, Daniel, Samuel, Marianne e Betina).
 
-Se aparecer o erro "Esta voz não está na conta", abra a voz na Voice Library da ElevenLabs e clique em **Add to My Voices**
-(usa 8 dos espaços de voz da conta).
+Se uma voz da biblioteca ainda não estiver na conta, o servidor **adiciona sozinho** em *My Voices* na primeira vez que ela for usada
+(cada voz ocupa 1 espaço de voz da conta). Se der o erro "não está na conta", adicione manualmente em Voice Library → **Add to My Voices**.
 
 Para trocar as vozes sem mexer no código, defina:
 
 ```
-VOICES_JSON=[{"id":"ID_DA_VOZ","name":"Ana","gender":"Feminina","style":"Animada"}, ...]
+VOICES_JSON=[{"id":"ID_DA_VOZ","name":"Ana","gender":"Feminina","style":"Animada","top":true}, ...]
 ```
 
 ### Prévia das vozes (▶) sem gastar crédito
