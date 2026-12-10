@@ -314,7 +314,7 @@ function addProduct(base) {
     const d = await loadMyPhoto(p.name).catch(() => null);
     if (d && !p.photo && state.products.includes(p)) { p.photo = d; p.photoCut = true; await loadProductAsset(p); renderProducts(); changed(); return; }
     // 2º: foto real da embalagem da marca, quando a base aberta tem o produto certo
-    if (!base.id || p.photo) return;
+    if (!base.id || p.photo || /produtos\/(marca\/|coca-cola)/.test(base.img || '')) return; // já tem a foto oficial
     const it = await autoBrandPhoto(p.name).catch(() => null);
     if (it && !p.photo && state.products.includes(p)) await applyBrandPhoto(p, it, { silent: true });
   })();
